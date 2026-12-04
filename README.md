@@ -1,0 +1,412 @@
+# SOFR Dashboard
+
+A dependency-free, standalone HTML dashboard that retrieves official Secured Overnight Financing Rate (SOFR) data from the Federal Reserve Bank of New York and compares daily SOFR with the official compounded 30-Day Average SOFR.
+
+The dashboard runs directly from a local `file://` URL. It requires no installation, web server, Node.js runtime, package manager, build process, external JavaScript framework, or CDN.
+
+## Contents
+
+- [Purpose](#purpose)
+- [Key features](#key-features)
+- [Quick start](#quick-start)
+- [Data source and definitions](#data-source-and-definitions)
+- [Date conventions](#date-conventions)
+- [Dashboard controls](#dashboard-controls)
+- [Architecture](#architecture)
+- [Browser and CORS requirements](#browser-and-cors-requirements)
+- [Data processing](#data-processing)
+- [Freshness indicator](#freshness-indicator)
+- [Exports](#exports)
+- [Validation](#validation)
+- [Troubleshooting](#troubleshooting)
+- [Repository workflow](#repository-workflow)
+- [Operational maintenance](#operational-maintenance)
+- [Security and privacy](#security-and-privacy)
+- [Limitations](#limitations)
+- [Disclaimer](#disclaimer)
+
+## Purpose
+
+This project provides a transparent way to:
+
+- View daily SOFR and the official 30-Day Average SOFR on one time-series chart.
+- Distinguish the daily rate's effective date from its publication date.
+- See whether current overnight SOFR is above or below its recent compounded average.
+- Export displayed observations for analysis in Excel or another data tool.
+- Save the chart as a portable SVG vector image.
+- Preserve an auditable implementation that can be reviewed without a framework or build tool.
+
+## Key features
+
+- Single standalone HTML file: `sofr-dashboard.html`
+- Plain JavaScript, embedded CSS, and native SVG
+- Direct request to the New York Fed Markets API
+- Daily SOFR and official compounded 30-Day Average SOFR
+- 3-month, 1-year, 3-year, and 5-year presets
+- Custom start and end dates
+- Latest-value metric tiles
+- Common-date spread in basis points
+- Data retrieval timestamp
+- Data-freshness indicator
+- Interactive crosshair and tooltip
+- CSV download for the selected range
+- Native SVG chart export
+- CORS, network, HTTP, JSON, and data-validation diagnostics
+- Official New York Fed source link
+- No cookies, analytics, credentials, or local storage
+
+## Quick start
+
+1. Download `sofr-dashboard.html`.
+2. Save it anywhere on your computer.
+3. Double-click the file.
+4. Open it in Microsoft Edge or Mozilla Firefox.
+5. Confirm that the address begins with `file:///`.
+
+The dashboard automatically retrieves the latest year of available data. No installation is required.
+
+### Optional local HTTP server
+
+A server is not required under the currently tested New York Fed CORS policy. If a browser or enterprise security policy restricts local-file requests, serve the file locally with Python:
+
+```powershell
+py -m http.server 8000
+```
+
+Then open:
+
+```text
+http://localhost:8000/sofr-dashboard.html
+```
+
+## Data source and definitions
+
+### Official source
+
+The dashboard calls the Federal Reserve Bank of New York Markets API:
+
+```text
+https://markets.newyorkfed.org/api/rates/secured/all/search.json
+```
+
+The request includes:
+
+```text
+startDate=YYYY-MM-DD
+endDate=YYYY-MM-DD
+type=rate
+```
+
+Official references:
+
+- [Secured Overnight Financing Rate Data](https://www.newyorkfed.org/markets/reference-rates/sofr)
+- [New York Fed Markets API documentation](https://markets.newyorkfed.org/static/docs/markets-api.html)
+
+### Business definitions
+
+**Daily SOFR** is a broad measure of the cost of borrowing cash overnight collateralized by U.S. Treasury securities.
+
+**30-Day Average SOFR** is the New York Fed's official compounded average of SOFR over a rolling 30-calendar-day period. It is not a simple arithmetic mean of the business-day observations shown in the chart.
+
+**Daily SOFR vs. 30-Day Average** is:
+
+```text
+Daily SOFR - 30-Day Average SOFR
+```
+
+The result is displayed in basis points. A positive value means daily SOFR is above the recent compounded average. A negative value means it is below the recent compounded average. The spread is descriptive, not a forecast or a separate borrowing rate.
+
+## Date conventions
+
+Daily SOFR and the SOFR Average do not use identical date labels:
+
+- Daily SOFR is labeled by its **effective date** and is normally published at approximately 8:00 a.m. ET on the following U.S. business day.
+- The 30-Day Average is labeled by its **value date** and is published on that business day.
+- The spread uses the latest date on which both daily SOFR and the 30-Day Average are available.
+
+Example:
+
+| Item | Date |
+|---|---|
+| Daily SOFR effective date | December 3, 2026 |
+| Daily SOFR publication date | December 4, 2026 |
+| 30-Day Average value/publication date | December 4, 2026 |
+| Latest common-date spread | December 3, 2026 |
+
+Publication-date labels currently advance weekends. They do not independently calculate Securities Industry and Financial Markets Association (SIFMA) U.S. government-securities market holidays. The New York Fed data remains authoritative.
+
+## Dashboard controls
+
+### Date range
+
+Use a preset or select custom dates:
+
+- `3M`: approximately 92 calendar days
+- `1Y`: 365 calendar days
+- `3Y`: 1,095 calendar days
+- `5Y`: 1,826 calendar days
+
+Choose **Update** after changing custom dates.
+
+### Metric tiles
+
+The dashboard displays:
+
+1. **Latest SOFR**: most recent row containing a valid daily SOFR value.
+2. **30-Day Average**: most recent row containing a valid `average30day` value.
+3. **Daily SOFR vs. 30-Day Average**: spread on the latest date containing both values.
+
+The first two metrics are selected independently because the combined API response may end with a value-date record containing the 30-Day Average but no daily SOFR value.
+
+### Interactive chart
+
+Move the pointer across the chart to see:
+
+- Observation date
+- Daily SOFR
+- 30-Day Average SOFR
+- Common-date difference in basis points
+
+## Architecture
+
+```text
+sofr-dashboard.html
+├── Semantic HTML
+├── Embedded CSS
+├── Plain JavaScript
+├── Native SVG chart
+└── Direct New York Fed API request
+```
+
+There are no runtime dependencies on Node.js, npm, Vite, React, D3, Chart.js, Tailwind CSS, or a CDN.
+
+### Request flow
+
+```text
+Local HTML file
+    │
+    │ HTTPS GET, CORS mode, credentials omitted
+    ▼
+New York Fed Markets API
+    │
+    │ JSON refRates response
+    ▼
+Normalize by effectiveDate
+    │
+    ├── Daily SOFR: percentRate
+    └── 30-Day Average: average30day
+    │
+    ▼
+Metrics, SVG chart, CSV export, and diagnostics
+```
+
+## Browser and CORS requirements
+
+Local `file://` access has been tested successfully in Microsoft Edge and Mozilla Firefox. The tested New York Fed response allowed the opaque local-file origin with:
+
+```http
+Access-Control-Allow-Origin: null
+```
+
+The dashboard uses:
+
+```javascript
+fetch(url, {
+  method: "GET",
+  mode: "cors",
+  credentials: "omit"
+});
+```
+
+CORS policy is controlled by the New York Fed and can change. If a browser blocks a response at the CORS boundary, JavaScript cannot read its HTTP status or response headers. Use the browser's Developer Tools **Console** and **Network** panels for complete diagnostics.
+
+The repository also includes `nyfed-file-cors-browser-test.html`, a focused browser test for local-file API access.
+
+## Data processing
+
+The dashboard:
+
+1. Sends one request to the secured-rates `all/search.json` endpoint.
+2. Reads the `refRates` array.
+3. Groups records by `effectiveDate`.
+4. Extracts daily SOFR from `percentRate` when the record identifies SOFR.
+5. Extracts the official 30-Day Average from `average30day`.
+6. Preserves missing values as missing.
+7. Sorts normalized rows in ascending date order.
+8. Selects latest valid observations independently for each metric.
+
+The dashboard does not carry forward a prior daily SOFR value, recalculate the official average, replace missing values with zero, or infer SOFR from another benchmark.
+
+## Freshness indicator
+
+The toolbar classifies the latest SOFR Average value date relative to the current date in New York:
+
+| Status | Meaning |
+|---|---|
+| Current | Latest average value date is today |
+| Publication pending | Latest value date is one to three calendar days behind |
+| Possibly stale | Latest value date is more than three calendar days behind |
+| No average data | Selected range contains no 30-Day Average value |
+
+This is a calendar-day status indicator, not a formal New York Fed publication-calendar calculation. Consider weekends, holidays, publication timing, and unscheduled delays before treating data as stale.
+
+## Exports
+
+### CSV
+
+**Download CSV** exports normalized observations for the selected range:
+
+```csv
+effective_or_value_date,daily_sofr_percent,average_30day_percent
+2026-12-03,3.93,3.93574
+2026-12-04,,3.93536
+```
+
+The export uses UTF-8 with a byte-order mark for Excel compatibility, preserves missing official values as blank, and includes the selected date range in the filename.
+
+### SVG
+
+**Save chart as SVG** downloads the rendered chart as a vector image. It preserves axes, grid lines, series paths, SOFR area shading, the selected date range, and basic embedded font styling.
+
+## Validation
+
+Recommended verification after each change:
+
+1. Parse the HTML structure.
+2. Extract the embedded JavaScript.
+3. Run a JavaScript syntax check.
+4. Verify required controls and identifiers.
+5. Test representative New York Fed response shapes.
+6. Confirm latest-value selection when the final row contains only one series.
+7. Open the dashboard through `file://` in Edge and Firefox.
+8. Confirm CSV and SVG downloads.
+9. Inspect browser Console and Network panels for errors.
+10. Verify the release Git bundle.
+
+Example development-time syntax check:
+
+```bash
+node --check extracted-dashboard.js
+```
+
+Node.js is useful for validation only. It is not required to run the dashboard.
+
+## Troubleshooting
+
+### Cross-origin or network request failed
+
+Possible causes include a New York Fed CORS-policy change, browser or enterprise security control, DNS/TLS/proxy/VPN/firewall failure, browser extension, or offline device.
+
+Actions:
+
+1. Select **Show debugging details**.
+2. Open Developer Tools.
+3. Inspect **Console** and **Network**.
+4. Open the exact API request using the dashboard link.
+5. Run `nyfed-file-cors-browser-test.html`.
+6. If necessary, serve the file from `http://localhost`.
+
+### Latest SOFR date appears one day behind
+
+This is normally expected. Daily SOFR is labeled by its effective date and published on the following business day.
+
+### SOFR and the 30-Day Average show different latest dates
+
+This is also expected. The average uses its value date; daily SOFR uses its prior-business-day effective date.
+
+### Spread is blank
+
+The selected range must contain at least one date with both values. Expand the date range if necessary.
+
+### CSV opens in one Excel column
+
+Confirm that the system's regional list separator and Excel import settings accept commas, or use Excel's **Data > From Text/CSV** workflow.
+
+## Repository workflow
+
+Authoritative repository:
+
+- [jnahmias/SOFR](https://github.com/jnahmias/SOFR)
+
+### Clone
+
+```bash
+git clone https://github.com/jnahmias/SOFR.git
+cd SOFR
+```
+
+### Apply a prepared patch while preserving commit metadata
+
+```bash
+git switch main
+git pull --ff-only
+git am --3way 0001-add-comprehensive-project-readme.patch
+```
+
+Review:
+
+```bash
+git show --stat
+git show
+```
+
+Push:
+
+```bash
+git push origin main
+```
+
+### Release bundle
+
+The repository includes a release Git bundle intended to track `main`.
+
+Create and verify it after accepted changes:
+
+```bash
+git bundle create SOFR.bundle main
+git bundle verify SOFR.bundle
+```
+
+## Operational maintenance
+
+Review at least annually and after material upstream changes:
+
+- New York Fed API endpoint and response schema
+- CORS behavior for `Origin: null`
+- SOFR publication conventions
+- SIFMA U.S. government-securities market holiday schedule
+- Browser compatibility
+- Freshness thresholds
+- Official source URLs
+- Release bundle alignment with `main`
+
+If a publication calendar is embedded in a future version, document its source, covered years, last-reviewed date, treatment of full closures versus early closes, and behavior outside the maintained range.
+
+## Security and privacy
+
+The dashboard:
+
+- Sends requests only to the configured New York Fed API endpoint.
+- Does not send credentials.
+- Does not collect personal information.
+- Does not use cookies, analytics, or trackers.
+- Does not use local storage or IndexedDB.
+- Does not execute third-party scripts.
+
+Review changes to the API host, links, or export behavior before distribution in a controlled environment.
+
+## Limitations
+
+- Availability depends on the New York Fed API and its CORS policy.
+- Freshness logic is not a complete SIFMA publication calendar.
+- Publication-date calculation skips weekends but not all market holidays.
+- The dashboard does not forecast SOFR, FOMC decisions, or loan repricing.
+- The spread is descriptive and is not investment or lending advice.
+- Browser-exposed response headers may be limited by CORS.
+- Historical values may be revised by the source.
+
+## Disclaimer
+
+This project is independent and is not affiliated with, endorsed by, or maintained by the Federal Reserve Bank of New York, the Federal Reserve Board, or SIFMA.
+
+The dashboard is provided for informational and analytical purposes. Verify material calculations and decisions against official source data and applicable contract definitions.
