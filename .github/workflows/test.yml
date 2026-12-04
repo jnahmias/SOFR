@@ -1,0 +1,39 @@
+name: Test
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  holiday-calendar:
+    name: Holiday calendar and dashboard integration
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Run Node.js tests
+        run: node --test tests/*.test.mjs
+
+      - name: Check embedded dashboard JavaScript syntax
+        run: |
+          node - <<'NODE'
+          const fs = require("node:fs");
+          const vm = require("node:vm");
+          const html = fs.readFileSync("sofr-dashboard.html", "utf8");
+          const scripts = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)];
+          if (scripts.length !== 1) throw new Error(`Expected one embedded application script, found ${scripts.length}.`);
+          new vm.Script(scripts[0][1], { filename: "sofr-dashboard.embedded.js" });
+          console.log("Embedded dashboard JavaScript syntax: PASS");
+          NODE

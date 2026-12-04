@@ -1,0 +1,139 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+import vm from "node:vm";
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const calendarSource = fs.readFileSync(path.join(root, "sifma-us-holidays.js"), "utf8");
+const dashboardSource = fs.readFileSync(path.join(root, "sofr-dashboard.html"), "utf8");
+
+function loadCalendar() {
+  const sandbox = { window: {} };
+  vm.createContext(sandbox);
+  vm.runInContext(calendarSource, sandbox, {
+    filename: "sifma-us-holidays.js",
+    timeout: 1_000
+  });
+  return sandbox.window.SIFMA_US_HOLIDAYS;
+}
+
+const calendar = loadCalendar();
+const fullCloseDates = new Set(
+  calendar.events
+    .filter(event => event.recommendation === "full-close")
+    .map(event => event.date)
+);
+
+function iso(date) {
+  return date.toISOString().slice(0, 10);
+}
+
+function nextPublicationDay(dateString) {
+  const date = new Date(`${dateString}T12:00:00Z`);
+  do {
+    date.setUTCDate(date.getUTCDate() + 1);
+  } while (
+    date.getUTCDay() === 0 ||
+    date.getUTCDay() === 6 ||
+    fullCloseDates.has(iso(date))
+  );
+  return iso(date);
+}
+
+test("calendar exposes the expected schema and coverage", () => {
+  assert.equal(calendar.schemaVersion, 1);
+  assert.equal(calendar.calendarId, "SIFMA-US-FIXED-INCOME");
+  assert.equal(calendar.coverage.firstYear, 2015);
+  assert.equal(calendar.coverage.lastYear, 2027);
+  assert.equal(calendar.coverage.firstDate, "2015-01-01");
+  assert.equal(calendar.coverage.lastDate, "2027-12-31");
+});
+
+test("calendar data is frozen for runtime integrity", () => {
+  assert.equal(Object.isFrozen(calendar), true);
+  assert.equal(Object.isFrozen(calendar.events), true);
+  assert.equal(calendar.events.every(Object.isFrozen), true);
+});
+
+test("events are valid, sorted, and unique by date and recommendation", () => {
+  const seen = new Set();
+  let previousDate = "";
+  for (const event of calendar.events) {
+    assert.match(event.date, /^\d{4}-\d{2}-\d{2}$/);
+    assert.ok(!Number.isNaN(Date.parse(`${event.date}T12:00:00Z`)));
+    assert.ok(["full-close", "early-close"].includes(event.recommendation));
+    if (event.recommendation === "early-close") {
+      assert.match(event.closeTimeEastern, /^\d{2}:\d{2}$/);
+    }
+    const key = `${event.date}|${event.recommendation}`;
+    assert.equal(seen.has(key), false, `duplicate event ${key}`);
+    seen.add(key);
+    assert.ok(event.date >= previousDate, `${event.date} precedes ${previousDate}`);
+    previousDate = event.date;
+  }
+});
+
+test("calendar includes both full-close and early-close recommendations", () => {
+  const counts = calendar.events.reduce((result, event) => {
+    result[event.recommendation] = (result[event.recommendation] ?? 0) + 1;
+    return result;
+  }, {});
+  assert.ok(counts["full-close"] > 0);
+  assert.ok(counts["early-close"] > 0);
+});
+
+test("2026 Good Friday remains early-close-only", () => {
+  assert.equal(fullCloseDates.has("2026-04-03"), false);
+  assert.ok(calendar.events.some(event =>
+    event.date === "2026-04-03" &&
+    event.recommendation === "early-close" &&
+    event.closeTimeEastern === "12:00"
+  ));
+});
+
+test("2027 Good Friday is a full close", () => {
+  assert.equal(fullCloseDates.has("2027-03-26"), true);
+});
+
+test("publication calculation advances an ordinary business day", () => {
+  assert.equal(nextPublicationDay("2026-12-03"), "2026-12-04");
+});
+
+test("publication calculation skips a weekend", () => {
+  assert.equal(nextPublicationDay("2026-12-04"), "2026-12-07");
+});
+
+test("publication calculation skips the Christmas full close and weekend", () => {
+  assert.equal(nextPublicationDay("2026-12-24"), "2026-12-28");
+});
+
+test("early closes do not suppress publication", () => {
+  assert.equal(nextPublicationDay("2026-12-23"), "2026-12-24");
+});
+
+test("dashboard loads the calendar as a classic sibling script", () => {
+  assert.match(dashboardSource, /<script src="\.\/sifma-us-holidays\.js"><\/script>/);
+  assert.match(dashboardSource, /validateHolidayCalendar/);
+  assert.match(dashboardSource, /nextPublicationDay/);
+  assert.match(dashboardSource, /state\.fullCloseDates/);
+});
+
+test("generator output exactly matches the loaded calendar", () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "sofr-calendar-test-"));
+  const output = path.join(directory, "sifma-us-holidays.json");
+  try {
+    execFileSync(process.execPath, [path.join(root, "scripts", "generate-holiday-json.mjs"), output], {
+      cwd: root,
+      stdio: "pipe"
+    });
+    const generated = JSON.parse(fs.readFileSync(output, "utf8"));
+    assert.deepEqual(generated, JSON.parse(JSON.stringify(calendar)));
+    assert.equal(fs.readFileSync(output, "utf8").endsWith("\n"), true);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
