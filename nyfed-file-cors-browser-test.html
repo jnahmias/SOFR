@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>New York Fed file:// CORS Browser Test</title>
+  <style>
+    :root { font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #0f172a; background: #f8fafc; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; padding: 32px 16px; }
+    main { max-width: 980px; margin: 0 auto; }
+    h1 { margin: 0; font-size: clamp(1.7rem, 4vw, 2.5rem); letter-spacing: -0.035em; }
+    p { line-height: 1.55; }
+    .eyebrow { color: #1d4ed8; font-weight: 700; font-size: .82rem; text-transform: uppercase; letter-spacing: .08em; }
+    .card { margin-top: 20px; padding: 20px; background: white; border: 1px solid #e2e8f0; border-radius: 16px; box-shadow: 0 8px 30px rgba(15,23,42,.06); }
+    .status { display: flex; align-items: flex-start; gap: 12px; }
+    .dot { width: 12px; height: 12px; margin-top: 5px; border-radius: 999px; background: #64748b; flex: none; }
+    .pending .dot { background: #d97706; animation: pulse 1.2s infinite; }
+    .success .dot { background: #059669; }
+    .failure .dot { background: #dc2626; }
+    .status h2 { margin: 0 0 4px; font-size: 1.1rem; }
+    .status p { margin: 0; color: #475569; }
+    dl { display: grid; grid-template-columns: minmax(150px, 220px) 1fr; gap: 9px 16px; margin: 0; }
+    dt { color: #64748b; font-weight: 650; }
+    dd { margin: 0; overflow-wrap: anywhere; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .88rem; }
+    button, a.button { appearance: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid #cbd5e1; border-radius: 10px; padding: 10px 14px; background: white; color: #0f172a; font: inherit; font-weight: 650; text-decoration: none; cursor: pointer; }
+    button.primary { color: white; background: #0f172a; border-color: #0f172a; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+    details { margin-top: 18px; }
+    summary { cursor: pointer; font-weight: 700; }
+    pre { max-height: 390px; overflow: auto; margin: 12px 0 0; padding: 16px; border-radius: 12px; color: #e2e8f0; background: #0f172a; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .8rem; line-height: 1.5; }
+    .note { border-left: 4px solid #2563eb; background: #eff6ff; padding: 12px 14px; border-radius: 8px; color: #1e3a8a; }
+    footer { margin-top: 20px; color: #64748b; font-size: .82rem; }
+    @keyframes pulse { 50% { opacity: .35; } }
+    @media (max-width: 620px) { dl { grid-template-columns: 1fr; } dt { margin-top: 8px; } }
+    @media (prefers-color-scheme: dark) {
+      :root { color: #e2e8f0; background: #020617; }
+      .card { background: #0f172a; border-color: #334155; }
+      .status p, footer, dt { color: #94a3b8; }
+      button, a.button { background: #1e293b; color: #f8fafc; border-color: #475569; }
+      button.primary { background: #f8fafc; color: #0f172a; }
+      .note { background: #172554; color: #bfdbfe; border-color: #60a5fa; }
+      pre { background: #020617; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <div class="eyebrow">Standalone browser verification</div>
+  <h1>New York Fed file:// CORS test</h1>
+  <p>This page verifies whether a local HTML file can retrieve and read SOFR data directly from the Federal Reserve Bank of New York Markets API.</p>
+
+  <section class="card">
+    <div id="status" class="status pending" role="status" aria-live="polite">
+      <span class="dot" aria-hidden="true"></span>
+      <div><h2 id="statusTitle">Testing API access…</h2><p id="statusMessage">Sending a cross-origin GET request from this page.</p></div>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="environmentHeading">
+    <h2 id="environmentHeading">Browser environment</h2>
+    <dl id="environment"></dl>
+  </section>
+
+  <section class="card" aria-labelledby="resultsHeading">
+    <h2 id="resultsHeading">Test results</h2>
+    <dl id="results"><dt>State</dt><dd>Waiting for response</dd></dl>
+    <div class="actions">
+      <button id="retry" class="primary" type="button">Run test again</button>
+      <a id="openApi" class="button" target="_blank" rel="noopener noreferrer">Open API response</a>
+      <a class="button" href="https://www.newyorkfed.org/markets/reference-rates/sofr" target="_blank" rel="noopener noreferrer">Official SOFR page</a>
+    </div>
+    <details>
+      <summary>Show diagnostic JSON</summary>
+      <pre id="diagnostics">No diagnostics yet.</pre>
+    </details>
+  </section>
+
+  <section class="card note" aria-label="Interpretation">
+    <strong>Pass criteria:</strong> The page must be opened with a <code>file:</code> URL, the request must return HTTP 200, the JSON body must be readable, and the response must contain a nonempty <code>refRates</code> array.
+  </section>
+
+  <footer>Response headers shown here are limited to headers exposed to browser JavaScript by the server’s CORS policy. Use Developer Tools → Network for the browser’s complete request view.</footer>
+</main>
+
+<script>
+  "use strict";
+
+  const API_URL = "https://markets.newyorkfed.org/api/rates/secured/all/search.json?startDate=2025-01-01&endDate=2026-12-04&type=rate";
+  const statusBox = document.querySelector("#status");
+  const statusTitle = document.querySelector("#statusTitle");
+  const statusMessage = document.querySelector("#statusMessage");
+  const environment = document.querySelector("#environment");
+  const results = document.querySelector("#results");
+  const diagnostics = document.querySelector("#diagnostics");
+  const retryButton = document.querySelector("#retry");
+  const openApi = document.querySelector("#openApi");
+
+  openApi.href = API_URL;
+
+  function escapeHtml(value) {
+    return String(value).replace(/[&<>'"]/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" })[character]);
+  }
+
+  function renderDefinitionList(element, entries) {
+    element.innerHTML = entries.map(([term, value]) => `<dt>${escapeHtml(term)}</dt><dd>${escapeHtml(value ?? "Unavailable")}</dd>`).join("");
+  }
+
+  function environmentEntries() {
+    return [
+      ["Page URL", window.location.href],
+      ["Protocol", window.location.protocol],
+      ["Browser-reported origin", window.location.origin],
+      ["Expected local-file origin", window.location.protocol === "file:" ? "Yes" : "No, open this HTML file directly to test file://"],
+      ["User agent", navigator.userAgent],
+      ["Online status", navigator.onLine ? "Online" : "Offline"],
+      ["Test timestamp", new Date().toISOString()]
+    ];
+  }
+
+  async function runTest() {
+    const startedAt = new Date();
+    const startedPerformance = performance.now();
+    statusBox.className = "status pending";
+    statusTitle.textContent = "Testing API access…";
+    statusMessage.textContent = "Sending a cross-origin GET request from this page.";
+    retryButton.disabled = true;
+    renderDefinitionList(environment, environmentEntries());
+    renderDefinitionList(results, [["State", "Request in progress"], ["API URL", API_URL]]);
+
+    const report = {
+      request: { url: API_URL, method: "GET", mode: "cors", credentials: "omit", startedAt: startedAt.toISOString(), pageProtocol: location.protocol, pageOrigin: location.origin },
+      response: null,
+      dataValidation: null,
+      error: null
+    };
+
+    try {
+      const response = await fetch(API_URL, { method: "GET", mode: "cors", credentials: "omit" });
+      const responseHeaders = Object.fromEntries(response.headers.entries());
+      const data = await response.json();
+      const records = Array.isArray(data.refRates) ? data.refRates : [];
+      const elapsedMilliseconds = Math.round(performance.now() - startedPerformance);
+      const hasSofr = records.some(row => row.type === "SOFR" || row.rateType === "SOFR" || row.percentRate != null);
+      const hasAverage30day = records.some(row => row.average30day != null && row.average30day !== "");
+      const passed = location.protocol === "file:" && response.ok && records.length > 0;
+
+      report.response = { status: response.status, statusText: response.statusText, ok: response.ok, type: response.type, url: response.url, browserExposedHeaders: responseHeaders, elapsedMilliseconds };
+      report.dataValidation = { refRatesIsArray: Array.isArray(data.refRates), recordCount: records.length, containsSofrValue: hasSofr, containsAverage30day: hasAverage30day, firstRecord: records[0] ?? null };
+
+      statusBox.className = `status ${passed ? "success" : "failure"}`;
+      statusTitle.textContent = passed ? "PASS: file:// access works" : "Request succeeded, but the complete file:// test did not pass";
+      statusMessage.textContent = passed
+        ? `The browser read ${records.length.toLocaleString()} New York Fed records from a local HTML file.`
+        : location.protocol !== "file:"
+          ? "The API response was readable, but this page is not currently running from file://. Download and double-click the file for the intended test."
+          : "The response was readable, but it did not satisfy all validation checks.";
+
+      renderDefinitionList(results, [
+        ["Outcome", passed ? "PASS" : "INCOMPLETE"], ["HTTP status", `${response.status} ${response.statusText}`.trim()], ["Fetch response type", response.type],
+        ["Elapsed time", `${elapsedMilliseconds} ms`], ["Returned records", records.length.toLocaleString()], ["SOFR values found", hasSofr ? "Yes" : "No"],
+        ["30-day average values found", hasAverage30day ? "Yes" : "No"], ["Retrieval timestamp", new Date().toLocaleString(undefined, { dateStyle: "medium", timeStyle: "long" })]
+      ]);
+    } catch (error) {
+      const elapsedMilliseconds = Math.round(performance.now() - startedPerformance);
+      report.error = { name: error?.name ?? "UnknownError", message: error?.message ?? String(error), elapsedMilliseconds, note: "For CORS failures, browser JavaScript cannot read the blocked HTTP response or its headers. Inspect Developer Tools → Console and Network." };
+      statusBox.className = "status failure";
+      statusTitle.textContent = "FAIL: browser could not read the API response";
+      statusMessage.textContent = "This may indicate a CORS policy mismatch, offline/network failure, DNS/TLS issue, browser extension, or enterprise security control.";
+      renderDefinitionList(results, [["Outcome", "FAIL"], ["Error name", report.error.name], ["Browser message", report.error.message], ["Elapsed time", `${elapsedMilliseconds} ms`], ["Next step", "Open Developer Tools → Console and Network, then run the test again."]]);
+    } finally {
+      diagnostics.textContent = JSON.stringify(report, null, 2);
+      retryButton.disabled = false;
+    }
+  }
+
+  retryButton.addEventListener("click", runTest);
+  window.addEventListener("online", () => renderDefinitionList(environment, environmentEntries()));
+  window.addEventListener("offline", () => renderDefinitionList(environment, environmentEntries()));
+  runTest();
+</script>
+</body>
+</html>
