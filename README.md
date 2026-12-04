@@ -17,11 +17,13 @@ The dashboard runs directly from a local `file://` URL. It requires no installat
 - [Data processing](#data-processing)
 - [Freshness indicator](#freshness-indicator)
 - [Exports](#exports)
-- [Validation](#validation)
+- [Holiday calendar and JSON distribution](#holiday-calendar-and-json-distribution)
+- [Testing and validation](#testing-and-validation)
 - [Troubleshooting](#troubleshooting)
 - [Repository workflow](#repository-workflow)
 - [Operational maintenance](#operational-maintenance)
 - [Security and privacy](#security-and-privacy)
+- [Roadmap](#roadmap)
 - [Limitations](#limitations)
 - [Disclaimer](#disclaimer)
 
@@ -52,6 +54,9 @@ This project provides a transparent way to:
 - CSV download for the selected range
 - Native SVG chart export
 - CORS, network, HTTP, JSON, and data-validation diagnostics
+- SIFMA-aware publication-date calculations for 2015-2027
+- Stable machine-readable holiday JSON release assets
+- Automated regression tests in GitHub Actions
 - Official New York Fed source link
 - No cookies, analytics, credentials, or local storage
 
@@ -133,7 +138,7 @@ Example:
 | 30-Day Average value/publication date | December 4, 2026 |
 | Latest common-date spread | December 3, 2026 |
 
-Publication-date labels currently advance weekends. They do not independently calculate Securities Industry and Financial Markets Association (SIFMA) U.S. government-securities market holidays. The New York Fed data remains authoritative.
+Publication-date labels use `sifma-us-holidays.js`, an accompanying classic script containing SIFMA U.S. fixed-income recommendations from 2015 through 2027. Full-close recommendations suppress a publication date; early closes remain available as provenance but do not suppress publication. The New York Fed data remains authoritative.
 
 ## Dashboard controls
 
@@ -248,7 +253,7 @@ The toolbar classifies the latest SOFR Average value date relative to the curren
 | Possibly stale | Latest value date is more than three calendar days behind |
 | No average data | Selected range contains no 30-Day Average value |
 
-This is a calendar-day status indicator, not a formal New York Fed publication-calendar calculation. Consider weekends, holidays, publication timing, and unscheduled delays before treating data as stale.
+Freshness calculations use weekends and maintained SIFMA full-close dates within the 2015-2027 coverage window. The dashboard warns when the expected date falls outside that range or when the calendar is missing or invalid. Consider publication timing and unscheduled delays before treating data as stale.
 
 ## Exports
 
@@ -268,7 +273,78 @@ The export uses UTF-8 with a byte-order mark for Excel compatibility, preserves 
 
 **Save chart as SVG** downloads the rendered chart as a vector image. It preserves axes, grid lines, series paths, SOFR area shading, the selected date range, and basic embedded font styling.
 
-## Validation
+## Holiday calendar and JSON distribution
+
+### Runtime calendar
+
+`sofr-dashboard.html` loads `sifma-us-holidays.js` as a classic sibling script so the dashboard continues to work through `file://` without a local HTTP server. The file defines `window.SIFMA_US_HOLIDAYS` and includes:
+
+- Schema and calendar identifiers
+- SIFMA source URLs and review date
+- Coverage metadata for 2015-2027
+- Full-close recommendations
+- Early-close recommendations and Eastern close times
+- Historical exception notes
+
+The dashboard validates the calendar before use. If validation fails, it displays a warning and falls back to weekend-only publication-date calculations.
+
+### Stable JSON data release
+
+GitHub Actions generates deterministic JSON from the authoritative JavaScript file and publishes it to the mutable `data` release:
+
+- [sifma-us-holidays.json](https://github.com/jnahmias/SOFR/releases/download/data/sifma-us-holidays.json)
+- [sifma-us-holidays.json.sha256](https://github.com/jnahmias/SOFR/releases/download/data/sifma-us-holidays.json.sha256)
+- [sifma-us-holidays.manifest.json](https://github.com/jnahmias/SOFR/releases/download/data/sifma-us-holidays.manifest.json)
+
+The workflow runs when the calendar source, generator, or workflow changes; every Monday at 11:17 UTC; and on manual dispatch. The canonical JSON remains deterministic. The separate manifest records source commit, generation timestamp, checksum, and workflow-run URL.
+
+Source hierarchy:
+
+```text
+Maintained runtime source:
+  sifma-us-holidays.js
+
+Runtime consumer:
+  sofr-dashboard.html
+
+Deterministic generated distribution:
+  data release / sifma-us-holidays.json
+
+Integrity:
+  sifma-us-holidays.json.sha256
+
+Provenance:
+  sifma-us-holidays.manifest.json
+```
+
+A weekly workflow republishes and verifies the maintained data. It does not scrape or infer changes from the SIFMA website.
+
+## Testing and validation
+
+### Automated tests
+
+The repository uses Node.js built-in tests and requires no npm packages:
+
+```bash
+node --test tests/*.test.mjs
+```
+
+The suite verifies:
+
+- Calendar schema, identifier, and 2015-2027 coverage
+- Runtime object freezing
+- ISO dates, sorting, allowed recommendation types, and uniqueness
+- Early-close Eastern times
+- 2026 Good Friday early-close-only treatment
+- 2027 Good Friday full-close treatment
+- Ordinary, weekend, full-close, and early-close publication-date behavior
+- Classic sibling-script dashboard integration
+- Byte-content equivalence between the loaded calendar object and generated JSON
+- Embedded dashboard JavaScript syntax
+
+`.github/workflows/test.yml` runs the tests on pushes to `main`, pull requests, and manual dispatch with read-only repository permissions.
+
+### Manual validation
 
 Recommended verification after each change:
 
@@ -379,8 +455,10 @@ Review at least annually and after material upstream changes:
 - Freshness thresholds
 - Official source URLs
 - Release bundle alignment with `main`
+- Stable JSON release asset, checksum, and manifest verification
+- Automated test workflow status
 
-If a publication calendar is embedded in a future version, document its source, covered years, last-reviewed date, treatment of full closures versus early closes, and behavior outside the maintained range.
+When extending the publication calendar, update its source metadata, covered years, last-reviewed date, full-close and early-close treatment, regression fixtures, and generated release assets.
 
 ## Security and privacy
 
@@ -395,11 +473,25 @@ The dashboard:
 
 Review changes to the API host, links, or export behavior before distribution in a controlled environment.
 
+## Roadmap
+
+Lower-priority candidate enhancements include:
+
+- Dashboard button to download the already-loaded holiday calendar as formatted JSON
+- Keyboard navigation and ARIA announcements for chart observations
+- Interactive series visibility controls
+- Print-optimized reporting
+- Data-quality and provenance panel
+- Source-controlled FOMC decision annotations linked to official Federal Reserve statements
+
+The dashboard JSON-download button is intentionally lower priority because the stable `data` release already provides an automation-friendly JSON URL, checksum, and provenance manifest.
+
 ## Limitations
 
 - Availability depends on the New York Fed API and its CORS policy.
-- Freshness logic is not a complete SIFMA publication calendar.
-- Publication-date calculation skips weekends but not all market holidays.
+- Holiday-calendar coverage currently ends on December 31, 2027.
+- SIFMA recommendations are advisory and can be revised or supplemented by unscheduled changes.
+- The weekly JSON workflow republishes maintained data but does not scrape the SIFMA website for source changes.
 - The dashboard does not forecast SOFR, FOMC decisions, or loan repricing.
 - The spread is descriptive and is not investment or lending advice.
 - Browser-exposed response headers may be limited by CORS.
