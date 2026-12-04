@@ -1,0 +1,105 @@
+name: Publish SIFMA holiday JSON
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - sifma-us-holidays.js
+      - scripts/generate-holiday-json.mjs
+      - .github/workflows/publish-sifma-holiday-json.yml
+  schedule:
+    - cron: "17 11 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-sifma-holiday-json
+  cancel-in-progress: false
+
+env:
+  RELEASE_TAG: data
+  RELEASE_TITLE: SOFR Dashboard Data
+  ASSET_NAME: sifma-us-holidays.json
+
+jobs:
+  publish:
+    name: Generate, validate, and publish JSON
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Generate deterministic JSON
+        run: node scripts/generate-holiday-json.mjs dist/${{ env.ASSET_NAME }}
+
+      - name: Validate generated JSON
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const data = JSON.parse(fs.readFileSync("dist/${{ env.ASSET_NAME }}", "utf8"));
+            if (data.schemaVersion !== 1) throw new Error("Unexpected schemaVersion");
+            if (data.calendarId !== "SIFMA-US-FIXED-INCOME") throw new Error("Unexpected calendarId");
+            if (!Array.isArray(data.events) || data.events.length === 0) throw new Error("No events");
+            console.log(`Validated ${data.events.length} events covering ${data.coverage.firstYear}-${data.coverage.lastYear}.`);
+          '
+
+      - name: Create checksum and manifest
+        env:
+          SOURCE_COMMIT: ${{ github.sha }}
+          WORKFLOW_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          cd dist
+          sha256sum "${ASSET_NAME}" > "${ASSET_NAME}.sha256"
+          export SHA256="$(cut -d " " -f 1 "${ASSET_NAME}.sha256")"
+          node -e '
+            const fs = require("node:fs");
+            const manifest = {
+              asset: process.env.ASSET_NAME,
+              sourceCommit: process.env.SOURCE_COMMIT,
+              generatedAt: new Date().toISOString(),
+              sha256: process.env.SHA256,
+              workflowRun: process.env.WORKFLOW_RUN_URL
+            };
+            fs.writeFileSync("sifma-us-holidays.manifest.json", JSON.stringify(manifest, null, 2) + "\n");
+          '
+
+      - name: Create stable data release if absent
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
+            gh release create "${RELEASE_TAG}" \
+              --target main \
+              --title "${RELEASE_TITLE}" \
+              --notes "Mutable stable data channel generated from sifma-us-holidays.js on main. Historical source revisions remain available in Git history."
+          fi
+
+      - name: Publish stable release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "${RELEASE_TAG}" \
+            "dist/${ASSET_NAME}#SIFMA holiday calendar JSON" \
+            "dist/${ASSET_NAME}.sha256#SHA-256 checksum" \
+            "dist/sifma-us-holidays.manifest.json#Generation manifest" \
+            --clobber
+
+      - name: Verify published checksum asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p verify
+          gh release download "${RELEASE_TAG}" \
+            --pattern "${ASSET_NAME}" \
+            --pattern "${ASSET_NAME}.sha256" \
+            --dir verify \
+            --clobber
+          cd verify
+          sha256sum --check "${ASSET_NAME}.sha256"
