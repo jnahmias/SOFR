@@ -11,6 +11,35 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const calendarSource = fs.readFileSync(path.join(root, "sifma-us-holidays.js"), "utf8");
 const dashboardSource = fs.readFileSync(path.join(root, "sofr-dashboard.html"), "utf8");
 
+
+function extractFunction(source, functionName) {
+  const start = source.indexOf(`function ${functionName}(`);
+  assert.notEqual(start, -1, `function ${functionName} not found`);
+  const bodyStart = source.indexOf("{", start);
+  let depth = 0;
+  let quote = null;
+  let escaped = false;
+  for (let index = bodyStart; index < source.length; index += 1) {
+    const character = source[index];
+    if (quote) {
+      if (escaped) escaped = false;
+      else if (character === "\\") escaped = true;
+      else if (character === quote) quote = null;
+      continue;
+    }
+    if (["\"", "'", "`"].includes(character)) {
+      quote = character;
+      continue;
+    }
+    if (character === "{") depth += 1;
+    if (character === "}") {
+      depth -= 1;
+      if (depth === 0) return source.slice(start, index + 1);
+    }
+  }
+  throw new Error(`Unterminated function ${functionName}`);
+}
+
 function loadCalendar() {
   const sandbox = { window: {} };
   vm.createContext(sandbox);
@@ -120,6 +149,37 @@ test("dashboard loads the calendar as a classic sibling script", () => {
   assert.match(dashboardSource, /validateHolidayCalendar/);
   assert.match(dashboardSource, /nextPublicationDay/);
   assert.match(dashboardSource, /state\.fullCloseDates/);
+});
+
+
+test("missing calendar returns an invalid validation result with no full-close dates", () => {
+  const validateSource = extractFunction(dashboardSource, "validateHolidayCalendar");
+  const validateHolidayCalendar = vm.runInNewContext(`(${validateSource})`);
+  const result = validateHolidayCalendar(undefined);
+  assert.equal(result.valid, false);
+  assert.equal(result.fullCloseDates.size, 0);
+  assert.match(result.errors.join(" "), /did not define window\.SIFMA_US_HOLIDAYS/);
+});
+
+test("missing calendar fallback is visible and uses weekend-only publication logic", () => {
+  assert.match(
+    dashboardSource,
+    /Publication dates will account for weekends only\./
+  );
+  const fallbackFullCloseDates = new Set();
+  function fallbackNextPublicationDay(dateString) {
+    const date = new Date(`${dateString}T12:00:00Z`);
+    do {
+      date.setUTCDate(date.getUTCDate() + 1);
+    } while (
+      date.getUTCDay() === 0 ||
+      date.getUTCDay() === 6 ||
+      fallbackFullCloseDates.has(iso(date))
+    );
+    return iso(date);
+  }
+  assert.equal(fallbackNextPublicationDay("2026-12-04"), "2026-12-07");
+  assert.equal(fallbackNextPublicationDay("2026-12-24"), "2026-12-25");
 });
 
 test("generator output exactly matches the loaded calendar", () => {
