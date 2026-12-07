@@ -594,27 +594,36 @@
         const c = state.holidayCalendar?.coverage;
         return !!c && dateString >= c.firstDate && dateString <= c.lastDate;
       }
-      function iso(d) {
-        return d.toISOString().slice(0, 10);
+      function isoDateUtc(date) {
+        return date.toISOString().slice(0, 10);
       }
       function dates(days = 365) {
         const e = new Date(),
           s = new Date();
         s.setDate(s.getDate() - days);
-        return { start: iso(s), end: iso(e) };
+        return { start: isoDateUtc(s), end: isoDateUtc(e) };
       }
-      function fmtDate(s) {
+      function formatDisplayDate(dateString) {
         return new Intl.DateTimeFormat("en-US", {
           month: "short",
           day: "numeric",
           year: "numeric",
           timeZone: "UTC",
-        }).format(new Date(s + "T00:00:00Z"));
+        }).format(new Date(dateString + "T00:00:00Z"));
       }
-      function el(name, attrs = {}) {
-        const n = document.createElementNS(svgNS, name);
-        for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
-        return n;
+      function basisPointDifference(leftRate, rightRate) {
+        if (!Number.isFinite(leftRate) || !Number.isFinite(rightRate)) {
+          return null;
+        }
+
+        return (leftRate - rightRate) * 100;
+      }
+      function createSvgElement(name, attributes = {}) {
+        const element = document.createElementNS(svgNS, name);
+        for (const [attribute, value] of Object.entries(attributes)) {
+          element.setAttribute(attribute, value);
+        }
+        return element;
       }
       function normalizeMarketData(responseData, startDate, endDate) {
         const records = Array.isArray(responseData?.refRates) ? responseData.refRates : [];
@@ -782,10 +791,10 @@
         while (
           candidate.getUTCDay() === 0 ||
           candidate.getUTCDay() === 6 ||
-          state.fullCloseDates.has(iso(candidate))
+          state.fullCloseDates.has(isoDateUtc(candidate))
         )
           candidate.setUTCDate(candidate.getUTCDate() - 1);
-        const expected = iso(candidate),
+        const expected = isoDateUtc(candidate),
           age = Math.floor(
             (Date.parse(expected + "T12:00:00Z") - Date.parse(latestAvg.date + "T12:00:00Z")) /
               86400000,
@@ -797,15 +806,15 @@
         } else if (age <= 0) {
           badge.className = "freshness current";
           badge.textContent = "Current";
-          badge.title = `Latest SOFR Average value date is ${fmtDate(latestAvg.date)}; expected latest publication date is ${fmtDate(expected)}.`;
+          badge.title = `Latest SOFR Average value date is ${formatDisplayDate(latestAvg.date)}; expected latest publication date is ${formatDisplayDate(expected)}.`;
         } else if (age <= 1) {
           badge.className = "freshness pending";
           badge.textContent = "Publication pending";
-          badge.title = `Latest SOFR Average value date is ${fmtDate(latestAvg.date)}; expected latest publication date is ${fmtDate(expected)}.`;
+          badge.title = `Latest SOFR Average value date is ${formatDisplayDate(latestAvg.date)}; expected latest publication date is ${formatDisplayDate(expected)}.`;
         } else {
           badge.className = "freshness stale";
           badge.textContent = `Possibly stale (${age}d)`;
-          badge.title = `Latest SOFR Average value date is ${fmtDate(latestAvg.date)}, behind expected publication date ${fmtDate(expected)}.`;
+          badge.title = `Latest SOFR Average value date is ${formatDisplayDate(latestAvg.date)}, behind expected publication date ${formatDisplayDate(expected)}.`;
         }
       }
       function nextPublicationDay(dateString) {
@@ -815,9 +824,9 @@
         } while (
           date.getUTCDay() === 0 ||
           date.getUTCDay() === 6 ||
-          state.fullCloseDates.has(iso(date))
+          state.fullCloseDates.has(isoDateUtc(date))
         );
-        return iso(date);
+        return isoDateUtc(date);
       }
       function exportSvg() {
         if (!state.data.length) return;
@@ -859,8 +868,7 @@
         setTimeout(() => URL.revokeObjectURL(url), 0);
       }
       function updateMetrics() {
-        const d = state.data,
-          bp = (a, b) => (Number.isFinite(a) && Number.isFinite(b) ? (a - b) * 100 : null);
+        const d = state.data;
         // Daily SOFR is published on the following business day. SOFR Averages use their displayed value date.
         const sofrRows = d.filter((x) => Number.isFinite(x.sofr));
         const avgRows = d.filter((x) => Number.isFinite(x.avg));
@@ -873,20 +881,24 @@
         const latestCommon = commonRows.at(-1);
         $("#sofrValue").textContent = latestSofr ? latestSofr.sofr.toFixed(2) + "%" : "—";
         $("#avgValue").textContent = latestAvg ? latestAvg.avg.toFixed(5) + "%" : "—";
-        const spread = latestCommon ? bp(latestCommon.sofr, latestCommon.avg) : null;
+        const spread = latestCommon
+          ? basisPointDifference(latestCommon.sofr, latestCommon.avg)
+          : null;
         $("#spreadValue").textContent = spread === null ? "—" : spread.toFixed(3) + " bp";
         $("#spreadValue").style.color =
           spread === null ? "#64748b" : spread > 0 ? "#be123c" : "#047857";
-        const sChange = latestSofr && firstSofr ? bp(latestSofr.sofr, firstSofr.sofr) : null;
-        const aChange = latestAvg && firstAvg ? bp(latestAvg.avg, firstAvg.avg) : null;
+        const sChange =
+          latestSofr && firstSofr ? basisPointDifference(latestSofr.sofr, firstSofr.sofr) : null;
+        const aChange =
+          latestAvg && firstAvg ? basisPointDifference(latestAvg.avg, firstAvg.avg) : null;
         $("#sofrDetail").textContent = latestSofr
-          ? `Effective ${fmtDate(latestSofr.date)} · published ${fmtDate(nextPublicationDay(latestSofr.date))}${sChange === null ? "" : ` · ${sChange >= 0 ? "+" : ""}${sChange.toFixed(1)} bp over range`}`
+          ? `Effective ${formatDisplayDate(latestSofr.date)} · published ${formatDisplayDate(nextPublicationDay(latestSofr.date))}${sChange === null ? "" : ` · ${sChange >= 0 ? "+" : ""}${sChange.toFixed(1)} bp over range`}`
           : "No SOFR observation in range";
         $("#avgDetail").textContent = latestAvg
-          ? `Value and publication date ${fmtDate(latestAvg.date)}${aChange === null ? "" : ` · ${aChange >= 0 ? "+" : ""}${aChange.toFixed(1)} bp over range`}`
+          ? `Value and publication date ${formatDisplayDate(latestAvg.date)}${aChange === null ? "" : ` · ${aChange >= 0 ? "+" : ""}${aChange.toFixed(1)} bp over range`}`
           : "No 30-day average in range";
         $("#spreadDetail").textContent = latestCommon
-          ? `Common value date ${fmtDate(latestCommon.date)} · available ${fmtDate(nextPublicationDay(latestCommon.date))}`
+          ? `Common value date ${formatDisplayDate(latestCommon.date)} · available ${formatDisplayDate(nextPublicationDay(latestCommon.date))}`
           : "No date contains both series";
       }
       function draw() {
@@ -910,18 +922,32 @@
           t1 = Date.parse(state.data.at(-1).date + "T00:00:00Z"),
           x = (t) => m.left + ((t - t0) / (t1 - t0 || 1)) * iw,
           y = (v) => m.top + ((y1 - v) / (y1 - y0 || 1)) * ih;
-        const defs = el("defs"),
-          grad = el("linearGradient", { id: "fill", x1: "0", y1: "0", x2: "0", y2: "1" });
+        const defs = createSvgElement("defs"),
+          grad = createSvgElement("linearGradient", {
+            id: "fill",
+            x1: "0",
+            y1: "0",
+            x2: "0",
+            y2: "1",
+          });
         grad.append(
-          el("stop", { offset: "0%", "stop-color": "#0f5ca8", "stop-opacity": ".18" }),
-          el("stop", { offset: "100%", "stop-color": "#0f5ca8", "stop-opacity": ".01" }),
+          createSvgElement("stop", {
+            offset: "0%",
+            "stop-color": "#0f5ca8",
+            "stop-opacity": ".18",
+          }),
+          createSvgElement("stop", {
+            offset: "100%",
+            "stop-color": "#0f5ca8",
+            "stop-opacity": ".01",
+          }),
         );
         defs.append(grad);
         svg.append(defs);
         for (let i = 0; i <= 5; i++) {
           const v = y0 + ((y1 - y0) * i) / 5,
             Y = y(v),
-            line = el("line", {
+            line = createSvgElement("line", {
               x1: m.left,
               y1: Y,
               x2: W - m.right,
@@ -929,7 +955,7 @@
               stroke: "#e2e8f0",
               "stroke-dasharray": "3 4",
             }),
-            txt = el("text", {
+            txt = createSvgElement("text", {
               x: m.left - 9,
               y: Y + 4,
               "text-anchor": "end",
@@ -943,7 +969,7 @@
         for (let i = 0; i < ticks; i++) {
           const t = t0 + ((t1 - t0) * i) / (ticks - 1),
             X = x(t),
-            txt = el("text", {
+            txt = createSvgElement("text", {
               x: X,
               y: H - 15,
               "text-anchor": i === 0 ? "start" : i === ticks - 1 ? "end" : "middle",
@@ -972,8 +998,8 @@
         if (sp.length) {
           const area = path(sp) + ` L${sp.at(-1)[0]},${y(y0)} L${sp[0][0]},${y(y0)} Z`;
           svg.append(
-            el("path", { d: area, fill: "url(#fill)", stroke: "none" }),
-            el("path", {
+            createSvgElement("path", { d: area, fill: "url(#fill)", stroke: "none" }),
+            createSvgElement("path", {
               d: path(sp),
               fill: "none",
               stroke: "#0f5ca8",
@@ -984,7 +1010,7 @@
         }
         if (ap.length)
           svg.append(
-            el("path", {
+            createSvgElement("path", {
               d: path(ap),
               fill: "none",
               stroke: "#d97706",
@@ -992,14 +1018,14 @@
               "vector-effect": "non-scaling-stroke",
             }),
           );
-        const cross = el("line", {
+        const cross = createSvgElement("line", {
             y1: m.top,
             y2: H - m.bottom,
             stroke: "#94a3b8",
             "stroke-dasharray": "3 3",
             display: "none",
           }),
-          hit = el("rect", {
+          hit = createSvgElement("rect", {
             x: m.left,
             y: m.top,
             width: iw,
@@ -1026,11 +1052,8 @@
           cross.setAttribute("x1", X);
           cross.setAttribute("x2", X);
           cross.setAttribute("display", "block");
-          const hoverSpread =
-            Number.isFinite(best.sofr) && Number.isFinite(best.avg)
-              ? (best.sofr - best.avg) * 100
-              : null;
-          tip.innerHTML = `<strong>${fmtDate(best.date)}</strong><div class="tooltip-row"><span>Daily SOFR</span><b>${Number.isFinite(best.sofr) ? best.sofr.toFixed(2) + "%" : "—"}</b></div><div class="tooltip-row"><span>30-Day Average</span><b>${Number.isFinite(best.avg) ? best.avg.toFixed(5) + "%" : "—"}</b></div><div class="tooltip-row"><span>Difference</span><b>${hoverSpread === null ? "—" : `${hoverSpread >= 0 ? "+" : ""}${hoverSpread.toFixed(3)} bp`}</b></div>`;
+          const hoverSpread = basisPointDifference(best.sofr, best.avg);
+          tip.innerHTML = `<strong>${formatDisplayDate(best.date)}</strong><div class="tooltip-row"><span>Daily SOFR</span><b>${Number.isFinite(best.sofr) ? best.sofr.toFixed(2) + "%" : "—"}</b></div><div class="tooltip-row"><span>30-Day Average</span><b>${Number.isFinite(best.avg) ? best.avg.toFixed(5) + "%" : "—"}</b></div><div class="tooltip-row"><span>Difference</span><b>${hoverSpread === null ? "—" : `${hoverSpread >= 0 ? "+" : ""}${hoverSpread.toFixed(3)} bp`}</b></div>`;
           tip.style.display = "block";
           tip.style.left =
             Math.min(
@@ -1049,7 +1072,7 @@
       const initial = dates();
       $("#startDate").value = initial.start;
       $("#endDate").value = initial.end;
-      $("#endDate").max = iso(new Date());
+      $("#endDate").max = isoDateUtc(new Date());
       $("#update").addEventListener("click", () => load());
       $("#downloadCsv").addEventListener("click", downloadCsv);
       $("#exportSvg").addEventListener("click", exportSvg);

@@ -165,6 +165,22 @@ test("New York ISO date uses the prior local day before the EDT midnight boundar
   assert.equal(isoDateInNewYork(new Date("2026-07-08T04:30:00Z")), "2026-07-08");
 });
 
+test("UTC ISO date helper returns the UTC calendar date", () => {
+  const functionSource = extractFunction(dashboardSource, "isoDateUtc");
+  const isoDateUtc = vm.runInNewContext(`(${functionSource})`);
+
+  assert.equal(isoDateUtc(new Date("2026-12-08T23:59:59Z")), "2026-12-08");
+});
+
+test("basis-point helper returns differences only for finite rates", () => {
+  const functionSource = extractFunction(dashboardSource, "basisPointDifference");
+  const basisPointDifference = vm.runInNewContext(`(${functionSource})`);
+
+  assert.ok(Math.abs(basisPointDifference(3.93, 3.93574) + 0.574) < 1e-12);
+  assert.equal(basisPointDifference(null, 3.93574), null);
+  assert.equal(basisPointDifference(3.93, Number.NaN), null);
+});
+
 test("market normalization returns rows and quality counts", () => {
   const functionSource = extractFunction(dashboardSource, "normalizeMarketData");
   const normalizeMarketData = vm.runInNewContext(`(${functionSource})`);
