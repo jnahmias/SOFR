@@ -11,7 +11,6 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const calendarSource = fs.readFileSync(path.join(root, "sifma-us-holidays.js"), "utf8");
 const dashboardSource = fs.readFileSync(path.join(root, "sofr-dashboard.html"), "utf8");
 
-
 function extractFunction(source, functionName) {
   const start = source.indexOf(`function ${functionName}(`);
   assert.notEqual(start, -1, `function ${functionName} not found`);
@@ -27,7 +26,7 @@ function extractFunction(source, functionName) {
       else if (character === quote) quote = null;
       continue;
     }
-    if (["\"", "'", "`"].includes(character)) {
+    if (['"', "'", "`"].includes(character)) {
       quote = character;
       continue;
     }
@@ -45,7 +44,7 @@ function loadCalendar() {
   vm.createContext(sandbox);
   vm.runInContext(calendarSource, sandbox, {
     filename: "sifma-us-holidays.js",
-    timeout: 1_000
+    timeout: 1_000,
   });
   return sandbox.window.SIFMA_US_HOLIDAYS;
 }
@@ -53,8 +52,8 @@ function loadCalendar() {
 const calendar = loadCalendar();
 const fullCloseDates = new Set(
   calendar.events
-    .filter(event => event.recommendation === "full-close")
-    .map(event => event.date)
+    .filter((event) => event.recommendation === "full-close")
+    .map((event) => event.date),
 );
 
 function iso(date) {
@@ -65,11 +64,7 @@ function nextPublicationDay(dateString) {
   const date = new Date(`${dateString}T12:00:00Z`);
   do {
     date.setUTCDate(date.getUTCDate() + 1);
-  } while (
-    date.getUTCDay() === 0 ||
-    date.getUTCDay() === 6 ||
-    fullCloseDates.has(iso(date))
-  );
+  } while (date.getUTCDay() === 0 || date.getUTCDay() === 6 || fullCloseDates.has(iso(date)));
   return iso(date);
 }
 
@@ -117,11 +112,14 @@ test("calendar includes both full-close and early-close recommendations", () => 
 
 test("2026 Good Friday remains early-close-only", () => {
   assert.equal(fullCloseDates.has("2026-04-03"), false);
-  assert.ok(calendar.events.some(event =>
-    event.date === "2026-04-03" &&
-    event.recommendation === "early-close" &&
-    event.closeTimeEastern === "12:00"
-  ));
+  assert.ok(
+    calendar.events.some(
+      (event) =>
+        event.date === "2026-04-03" &&
+        event.recommendation === "early-close" &&
+        event.closeTimeEastern === "12:00",
+    ),
+  );
 });
 
 test("2027 Good Friday is a full close", () => {
@@ -151,7 +149,6 @@ test("dashboard loads the calendar as a classic sibling script", () => {
   assert.match(dashboardSource, /state\.fullCloseDates/);
 });
 
-
 test("New York ISO date uses the prior local day before the EST midnight boundary", () => {
   const functionSource = extractFunction(dashboardSource, "isoDateInNewYork");
   const isoDateInNewYork = vm.runInNewContext(`(${functionSource})`);
@@ -178,10 +175,7 @@ test("missing calendar returns an invalid validation result with no full-close d
 });
 
 test("missing calendar fallback is visible and uses weekend-only publication logic", () => {
-  assert.match(
-    dashboardSource,
-    /Publication dates will account for weekends only\./
-  );
+  assert.match(dashboardSource, /Publication dates will account for weekends only\./);
   const fallbackFullCloseDates = new Set();
   function fallbackNextPublicationDay(dateString) {
     const date = new Date(`${dateString}T12:00:00Z`);
@@ -202,10 +196,14 @@ test("generator output exactly matches the loaded calendar", () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "sofr-calendar-test-"));
   const output = path.join(directory, "sifma-us-holidays.json");
   try {
-    execFileSync(process.execPath, [path.join(root, "scripts", "generate-holiday-json.mjs"), output], {
-      cwd: root,
-      stdio: "pipe"
-    });
+    execFileSync(
+      process.execPath,
+      [path.join(root, "scripts", "generate-holiday-json.mjs"), output],
+      {
+        cwd: root,
+        stdio: "pipe",
+      },
+    );
     const generated = JSON.parse(fs.readFileSync(output, "utf8"));
     assert.deepEqual(generated, JSON.parse(JSON.stringify(calendar)));
     assert.equal(fs.readFileSync(output, "utf8").endsWith("\n"), true);
