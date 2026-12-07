@@ -83,6 +83,30 @@ Use the following attribute order where applicable:
 9. `aria-*`
 10. Remaining behavioral attributes
 
+### Whitespace sensitivity and protected fragments
+
+Set Prettier's `htmlWhitespaceSensitivity` option to `ignore`. This produces conventional HTML
+wrapping and prevents Prettier's whitespace-preservation logic from splitting closing tag tokens.
+
+Because browsers still treat whitespace around inline elements as significant, use
+`<!-- prettier-ignore -->` immediately before a fragment when formatting could change visible
+spacing, punctuation, or inline layout. Protect only the smallest practical fragment.
+
+The dashboard currently protects:
+
+- The spread information icon because literal `i` text is adjacent to a nested tooltip span.
+- The data-source paragraph because punctuation immediately follows an anchor and `<br />`
+  elements create deliberate spacing.
+
+Keep protected fragments manually readable and within the normal width limit when practical. Do
+not use `prettier-ignore` to preserve compressed markup or avoid ordinary formatting.
+
+### Void elements
+
+Permit either HTML or XHTML-style void-element syntax. Examples such as `<input>`, `<input />`,
+`<br>`, and `<br />` are acceptable. Follow Prettier's output; do not add a post-formatting
+normalization step solely to add or remove a slash.
+
 ### Semantic elements
 
 Prefer semantic elements when they improve structure or accessibility:
@@ -363,6 +387,18 @@ npx prettier@3.7.4 --check .
 Contributors may use an editor integration configured to respect the repository settings.
 
 ## Git and review policy
+
+### Commit messages
+
+Commit messages follow the same width parameters as source code:
+
+- Wrap the subject at 100 characters or fewer; prefer approximately 50-72 characters when a
+  concise subject is possible.
+- Wrap every body line at 100 characters or fewer. Use the 120-character exceptional maximum only
+  for an indivisible identifier, path, command, or URL.
+- Separate the subject from the body with one blank line.
+- Use imperative mood for the subject.
+- Keep `Purpose:` and `Expected result:` paragraphs wrapped to the same limit.
 
 ### Formatting-only commits
 

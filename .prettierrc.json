@@ -6,12 +6,15 @@
   "singleQuote": false,
   "trailingComma": "all",
   "bracketSameLine": false,
-  "htmlWhitespaceSensitivity": "css",
+  "htmlWhitespaceSensitivity": "ignore",
   "proseWrap": "preserve",
   "endOfLine": "lf",
   "overrides": [
     {
-      "files": ["*.yml", "*.yaml"],
+      "files": [
+        "*.yml",
+        "*.yaml"
+      ],
       "options": {
         "singleQuote": false,
         "tabWidth": 2
