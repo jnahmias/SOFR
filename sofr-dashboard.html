@@ -257,6 +257,16 @@
         margin: 0 7px 3px 0;
         border-radius: 3px;
       }
+      .chart:focus {
+        outline: 3px solid #2563eb;
+        outline-offset: 3px;
+      }
+      .chart-help {
+        margin: 6px 0 0;
+        color: var(--muted);
+        font-size: 0.72rem;
+        text-align: center;
+      }
       .chart {
         display: block;
         width: 100%;
@@ -559,13 +569,24 @@
             </span>
           </div>
           <div class="loading" id="loading">Retrieving New York Fed data…</div>
-          <svg id="chart" class="chart" role="img" aria-labelledby="chartTitle chartDesc">
+          <svg
+            id="chart"
+            class="chart"
+            tabindex="0"
+            role="application"
+            aria-label="Interactive SOFR time-series chart. Use Left and Right Arrow, Home, End, and Escape."
+            aria-labelledby="chartTitle chartDesc"
+          >
             <title id="chartTitle">Daily SOFR and 30-day average</title>
             <desc id="chartDesc">
               Time-series chart of daily SOFR and the official compounded 30-day SOFR Average.
             </desc>
           </svg>
+          <p class="chart-help">
+            Keyboard: Left/Right moves by date; Home/End jumps; Escape hides details.
+          </p>
           <div class="tooltip" id="tooltip"></div>
+          <div id="chartLive" class="sr-only" aria-live="polite"></div>
         </div>
       </section>
       <details id="provenancePanel" class="card provenance">
@@ -1260,6 +1281,37 @@
         hit.addEventListener("pointerleave", () => {
           cross.setAttribute("display", "none");
           tip.style.display = "none";
+        });
+
+        let keyboardIndex = state.data.length - 1;
+        svg.addEventListener("keydown", (event) => {
+          const supportedKeys = ["ArrowLeft", "ArrowRight", "Home", "End", "Escape"];
+          if (!supportedKeys.includes(event.key)) return;
+          event.preventDefault();
+          if (event.key === "Escape") {
+            cross.setAttribute("display", "none");
+            tip.style.display = "none";
+            return;
+          }
+          if (event.key === "Home") keyboardIndex = 0;
+          else if (event.key === "End") keyboardIndex = state.data.length - 1;
+          else {
+            const direction = event.key === "ArrowRight" ? 1 : -1;
+            keyboardIndex = Math.max(0, Math.min(state.data.length - 1, keyboardIndex + direction));
+          }
+          const datum = state.data[keyboardIndex];
+          const spread = basisPointDifference(datum.sofr, datum.avg);
+          $("#chartLive").textContent =
+            `${formatDisplayDate(datum.date)}. ` +
+            `Daily SOFR ${Number.isFinite(datum.sofr) ? `${datum.sofr.toFixed(2)} percent` : "unavailable"}. ` +
+            `30-day average ${Number.isFinite(datum.avg) ? `${datum.avg.toFixed(5)} percent` : "unavailable"}. ` +
+            `Difference ${spread === null ? "unavailable" : `${spread.toFixed(3)} basis points`}.`;
+          const chartRect = svg.getBoundingClientRect();
+          const datumX = x(Date.parse(`${datum.date}T00:00:00Z`));
+          show(
+            chartRect.left + (datumX / W) * chartRect.width,
+            chartRect.top + Math.min(100, chartRect.height / 2),
+          );
         });
       }
       const initial = dates();

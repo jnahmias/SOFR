@@ -213,6 +213,22 @@ test("dashboard explains how to inspect a blob ID", () => {
   assert.match(dashboardSource, /aria-label="About \${label}"/);
 });
 
+test("remaining dashboard enhancements are present", () => {
+  const updateButton = dashboardSource.indexOf('id="update"');
+  const presets = dashboardSource.indexOf('aria-label="Date-range presets"');
+  const csvButton = dashboardSource.indexOf('id="downloadCsv"');
+  assert.ok(updateButton >= 0 && updateButton < presets && presets < csvButton);
+  assert.match(dashboardSource, /id="printDashboard"/);
+  assert.match(dashboardSource, /function printDashboard\(\)/);
+  assert.match(dashboardSource, /window\.print\(\)/);
+  assert.match(dashboardSource, /role="application"/);
+  assert.match(dashboardSource, /id="chartLive"/);
+  assert.match(dashboardSource, /aria-live="polite"/);
+  for (const key of ["ArrowLeft", "ArrowRight", "Home", "End", "Escape"]) {
+    assert.match(dashboardSource, new RegExp(`"${key}"`));
+  }
+});
+
 test("market normalization returns rows and quality counts", () => {
   const functionSource = extractFunction(dashboardSource, "normalizeMarketData");
   const normalizeMarketData = vm.runInNewContext(`(${functionSource})`);
