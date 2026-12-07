@@ -188,6 +188,25 @@ test("dashboard source supports commit and blob revision metadata", () => {
   assert.match(dashboardSource, /function displayedBlobId\(\)/);
 });
 
+test("blob ID parser handles literal and expanded Git ident values", () => {
+  const functionSource = extractFunction(dashboardSource, "displayedBlobId");
+  const evaluate = (value) =>
+    vm.runInNewContext(
+      `(() => { const DASHBOARD_BLOB_ID = ${JSON.stringify(value)}; ${functionSource}; return displayedBlobId(); })()`,
+    );
+
+  assert.equal(evaluate("$Id$"), "Unavailable until Git rewrites the file");
+  assert.equal(evaluate("$Id: 57656517d25ea55a80bb4b4f2deade598bd87bc5 $"), "57656517d25e");
+  assert.equal(evaluate("$Id: not-a-git-object-id $"), "Invalid blob ID");
+});
+
+test("blob ID parser contains no second expandable ident marker", () => {
+  const functionSource = extractFunction(dashboardSource, "displayedBlobId");
+
+  assert.equal(functionSource.includes("$Id"), false);
+  assert.match(functionSource, /const prefix = "\$" \+ "Id: ";/);
+});
+
 test("market normalization returns rows and quality counts", () => {
   const functionSource = extractFunction(dashboardSource, "normalizeMarketData");
   const normalizeMarketData = vm.runInNewContext(`(${functionSource})`);
