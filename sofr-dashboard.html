@@ -381,6 +381,9 @@
       a {
         color: #1d4ed8;
       }
+      .print-generated {
+        display: none;
+      }
       .sr-only {
         position: absolute;
         width: 1px;
@@ -410,6 +413,53 @@
         }
         .chart {
           height: 390px;
+        }
+      }
+
+      @media print {
+        body {
+          background: #fff;
+        }
+        main {
+          max-width: none;
+          padding: 0;
+        }
+        .presets,
+        .controls,
+        .error,
+        .chart-help,
+        .tooltip,
+        .info-popover {
+          display: none !important;
+        }
+        .card {
+          box-shadow: none;
+          break-inside: avoid;
+        }
+        .metrics {
+          grid-template-columns: repeat(3, 1fr);
+        }
+        .chart {
+          height: 5.5in;
+        }
+        .provenance {
+          display: block;
+        }
+        .provenance-grid {
+          grid-template-columns: repeat(3, 1fr);
+        }
+        .print-generated {
+          display: block;
+          margin: 12px 0;
+          color: #475569;
+          font-size: 10pt;
+        }
+        .footer {
+          break-inside: avoid;
+        }
+        a {
+          color: #000;
+          text-decoration: none;
         }
       }
     </style>
@@ -474,6 +524,7 @@
             </div>
             <button id="downloadCsv" type="button" disabled>Download CSV</button>
             <button id="exportSvg" type="button" disabled>Save chart as SVG</button>
+            <button id="printDashboard" type="button">Print</button>
           </div>
           <div>
             <span class="timestamp" id="timestamp">Waiting for data</span>
@@ -526,6 +577,7 @@
           </div>
         </dl>
       </details>
+      <p id="printGenerated" class="print-generated"></p>
       <section class="footer">
         <p>
           <strong>Date convention:</strong>
@@ -951,6 +1003,15 @@
         );
         return isoDateUtc(date);
       }
+      function printDashboard() {
+        const printedAt = new Date().toLocaleString("en-US", {
+          dateStyle: "medium",
+          timeStyle: "long",
+        });
+        $("#printGenerated").textContent = `Printed ${printedAt}. ${$("#timestamp").textContent}.`;
+        window.print();
+      }
+
       function exportSvg() {
         if (!state.data.length) return;
         const source = $("#chart").cloneNode(true);
@@ -1208,6 +1269,7 @@
       $("#update").addEventListener("click", () => load());
       $("#downloadCsv").addEventListener("click", downloadCsv);
       $("#exportSvg").addEventListener("click", exportSvg);
+      $("#printDashboard").addEventListener("click", printDashboard);
       $("#retry").addEventListener("click", () => load());
       $("#toggleDebug").addEventListener("click", () => {
         const p = $("#debug"),
