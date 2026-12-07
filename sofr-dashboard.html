@@ -333,6 +333,36 @@
         font-weight: 700;
         color: #475569;
       }
+      .provenance {
+        margin-top: 16px;
+        padding: 0 16px;
+      }
+      .provenance summary {
+        cursor: pointer;
+        padding: 14px 0;
+        font-weight: 750;
+      }
+      .provenance-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 10px 18px;
+        padding-bottom: 16px;
+      }
+      .provenance-item dt {
+        color: var(--muted);
+        font-size: 0.68rem;
+        font-weight: 750;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+      }
+      .provenance-item dd {
+        margin: 4px 0 0;
+        overflow-wrap: anywhere;
+        font-size: 0.82rem;
+      }
+      .quality-warning {
+        color: #991b1b;
+      }
       .footer {
         display: grid;
         grid-template-columns: 1fr 1fr;
@@ -364,6 +394,9 @@
       }
       @media (max-width: 720px) {
         .metrics {
+          grid-template-columns: 1fr;
+        }
+        .provenance-grid {
           grid-template-columns: 1fr;
         }
         .footer {
@@ -484,6 +517,15 @@
           <div class="tooltip" id="tooltip"></div>
         </div>
       </section>
+      <details id="provenancePanel" class="card provenance">
+        <summary>Data quality and provenance</summary>
+        <dl id="provenanceGrid" class="provenance-grid">
+          <div class="provenance-item">
+            <dt>Status</dt>
+            <dd>Waiting for data</dd>
+          </div>
+        </dl>
+      </details>
       <section class="footer">
         <p>
           <strong>Date convention:</strong>
@@ -525,6 +567,7 @@
         fullCloseDates: new Set(),
         calendarWarnings: [],
         dataQuality: null,
+        retrievedAt: null,
       };
       function validateHolidayCalendar(calendar) {
         const errors = [],
@@ -714,6 +757,56 @@
           note: "If this is a CORS failure, JavaScript cannot read blocked response headers. Inspect Developer Tools > Network.",
         };
       }
+      function renderProvenance(startDate, endDate) {
+        const quality = state.dataQuality || {};
+        const calendar = state.holidayCalendar;
+        const warnings = [
+          quality.invalidDateCount ? `${quality.invalidDateCount} invalid date record(s)` : null,
+          quality.invalidNumberCount
+            ? `${quality.invalidNumberCount} invalid numeric value(s)`
+            : null,
+          quality.duplicateRecordCount
+            ? `${quality.duplicateRecordCount} duplicate value(s)`
+            : null,
+          quality.outsideRangeCount ? `${quality.outsideRangeCount} record(s) outside range` : null,
+        ].filter(Boolean);
+        const items = [
+          ["Requested range", `${formatDisplayDate(startDate)} – ${formatDisplayDate(endDate)}`],
+          ["API records", quality.rawRecordCount ?? "—"],
+          ["Chart dates", quality.normalizedDateCount ?? "—"],
+          ["Daily SOFR observations", quality.sofrObservationCount ?? "—"],
+          ["30-day average observations", quality.averageObservationCount ?? "—"],
+          ["Common dates", quality.commonDateCount ?? "—"],
+          ["Invalid dates", quality.invalidDateCount ?? "—"],
+          ["Invalid numeric values", quality.invalidNumberCount ?? "—"],
+          ["Duplicate values", quality.duplicateRecordCount ?? "—"],
+          ["Outside requested range", quality.outsideRangeCount ?? "—"],
+          [
+            "Calendar coverage",
+            calendar
+              ? `${calendar.coverage.firstYear}–${calendar.coverage.lastYear}`
+              : "Unavailable",
+          ],
+          ["Calendar reviewed", calendar?.source?.reviewedDate || "Unavailable"],
+          [
+            "Retrieved",
+            state.retrievedAt
+              ? state.retrievedAt.toLocaleString("en-US", {
+                  dateStyle: "medium",
+                  timeStyle: "long",
+                })
+              : "—",
+          ],
+          ["API request", state.lastRequest || "—"],
+          ["Warnings", warnings.length ? warnings.join("; ") : "None"],
+        ];
+        $("#provenanceGrid").innerHTML = items
+          .map(
+            ([label, value]) =>
+              `<div class="provenance-item"><dt>${label}</dt><dd class="${label === "Warnings" && value !== "None" ? "quality-warning" : ""}">${value}</dd></div>`,
+          )
+          .join("");
+      }
       async function load(start = $("#startDate").value, end = $("#endDate").value) {
         const url = `${API_BASE}?startDate=${encodeURIComponent(start)}&endDate=${encodeURIComponent(end)}&type=rate`;
         state.lastRequest = url;
@@ -742,6 +835,8 @@
           }
           state.data = data;
           state.dataQuality = normalized.quality;
+          state.retrievedAt = new Date();
+          renderProvenance(start, end);
           $("#downloadCsv").disabled = false;
           $("#exportSvg").disabled = false;
           updateMetrics();
