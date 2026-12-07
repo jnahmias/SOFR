@@ -165,6 +165,83 @@ test("New York ISO date uses the prior local day before the EDT midnight boundar
   assert.equal(isoDateInNewYork(new Date("2026-07-08T04:30:00Z")), "2026-07-08");
 });
 
+test("market normalization returns rows and quality counts", () => {
+  const functionSource = extractFunction(dashboardSource, "normalizeMarketData");
+  const normalizeMarketData = vm.runInNewContext(`(${functionSource})`);
+  const result = normalizeMarketData(
+    {
+      refRates: [
+        {
+          effectiveDate: "2026-12-03",
+          type: "SOFR",
+          percentRate: "3.93",
+          average30day: "3.93574",
+        },
+        {
+          effectiveDate: "2026-12-04",
+          type: "SOFR",
+          average30day: "3.93536",
+        },
+      ],
+    },
+    "2026-12-01",
+    "2026-12-04",
+  );
+
+  assert.deepEqual(JSON.parse(JSON.stringify(result.rows)), [
+    { date: "2026-12-03", sofr: 3.93, avg: 3.93574 },
+    { date: "2026-12-04", avg: 3.93536 },
+  ]);
+  assert.deepEqual(JSON.parse(JSON.stringify(result.quality)), {
+    rawRecordCount: 2,
+    normalizedDateCount: 2,
+    sofrObservationCount: 1,
+    averageObservationCount: 2,
+    commonDateCount: 1,
+    invalidDateCount: 0,
+    invalidNumberCount: 0,
+    duplicateRecordCount: 0,
+    outsideRangeCount: 0,
+  });
+});
+
+test("market normalization counts and excludes invalid or out-of-range records", () => {
+  const functionSource = extractFunction(dashboardSource, "normalizeMarketData");
+  const normalizeMarketData = vm.runInNewContext(`(${functionSource})`);
+  const result = normalizeMarketData(
+    {
+      refRates: [
+        { effectiveDate: "not-a-date", type: "SOFR", percentRate: "3.90" },
+        { effectiveDate: "2026-11-30", type: "SOFR", percentRate: "3.91" },
+        { effectiveDate: "2026-12-03", type: "SOFR", percentRate: "bad" },
+        { effectiveDate: "2026-12-03", type: "SOFR", percentRate: "3.92" },
+        { effectiveDate: "2026-12-03", type: "SOFR", percentRate: "3.93" },
+      ],
+    },
+    "2026-12-01",
+    "2026-12-04",
+  );
+
+  assert.deepEqual(JSON.parse(JSON.stringify(result.rows)), [{ date: "2026-12-03", sofr: 3.93 }]);
+  assert.equal(result.quality.rawRecordCount, 5);
+  assert.equal(result.quality.invalidDateCount, 1);
+  assert.equal(result.quality.outsideRangeCount, 1);
+  assert.equal(result.quality.invalidNumberCount, 1);
+  assert.equal(result.quality.duplicateRecordCount, 1);
+});
+
+test("market normalization handles missing and empty refRates", () => {
+  const functionSource = extractFunction(dashboardSource, "normalizeMarketData");
+  const normalizeMarketData = vm.runInNewContext(`(${functionSource})`);
+
+  for (const responseData of [{}, { refRates: [] }, { refRates: null }]) {
+    const result = normalizeMarketData(responseData, "2026-12-01", "2026-12-04");
+    assert.deepEqual(JSON.parse(JSON.stringify(result.rows)), []);
+    assert.equal(result.quality.rawRecordCount, 0);
+    assert.equal(result.quality.normalizedDateCount, 0);
+  }
+});
+
 test("missing calendar returns an invalid validation result with no full-close dates", () => {
   const validateSource = extractFunction(dashboardSource, "validateHolidayCalendar");
   const validateHolidayCalendar = vm.runInNewContext(`(${validateSource})`);

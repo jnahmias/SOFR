@@ -524,6 +524,7 @@
         holidayCalendar: null,
         fullCloseDates: new Set(),
         calendarWarnings: [],
+        dataQuality: null,
       };
       function validateHolidayCalendar(calendar) {
         const errors = [],
@@ -615,22 +616,80 @@
         for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
         return n;
       }
-      function parse(json) {
-        const map = new Map();
-        for (const r of json.refRates || []) {
-          const date = r.effectiveDate;
-          if (!date) continue;
-          const x = map.get(date) || { date };
-          const kind = String(r.type || r.rateType || r.rateName || "").toUpperCase();
-          if (kind === "SOFR" && r.percentRate !== null && r.percentRate !== "")
-            x.sofr = Number(r.percentRate);
-          if (r.average30day !== null && r.average30day !== undefined && r.average30day !== "")
-            x.avg = Number(r.average30day);
-          map.set(date, x);
+      function normalizeMarketData(responseData, startDate, endDate) {
+        const records = Array.isArray(responseData?.refRates) ? responseData.refRates : [];
+        const rowsByDate = new Map();
+        const quality = {
+          rawRecordCount: records.length,
+          normalizedDateCount: 0,
+          sofrObservationCount: 0,
+          averageObservationCount: 0,
+          commonDateCount: 0,
+          invalidDateCount: 0,
+          invalidNumberCount: 0,
+          duplicateRecordCount: 0,
+          outsideRangeCount: 0,
+        };
+
+        function isValidIsoDate(value) {
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(value || "")) {
+            return false;
+          }
+
+          const parsed = new Date(`${value}T12:00:00Z`);
+          return !Number.isNaN(parsed.valueOf()) && parsed.toISOString().slice(0, 10) === value;
         }
-        return [...map.values()]
-          .filter((x) => Number.isFinite(x.sofr) || Number.isFinite(x.avg))
-          .sort((a, b) => a.date.localeCompare(b.date));
+
+        function assignNumber(row, property, rawValue) {
+          if (rawValue === null || rawValue === undefined || rawValue === "") {
+            return;
+          }
+
+          const value = Number(rawValue);
+          if (!Number.isFinite(value)) {
+            quality.invalidNumberCount += 1;
+            return;
+          }
+          if (Object.hasOwn(row, property)) {
+            quality.duplicateRecordCount += 1;
+          }
+          row[property] = value;
+        }
+
+        for (const record of records) {
+          const date = record.effectiveDate;
+          if (!isValidIsoDate(date)) {
+            quality.invalidDateCount += 1;
+            continue;
+          }
+          if ((startDate && date < startDate) || (endDate && date > endDate)) {
+            quality.outsideRangeCount += 1;
+            continue;
+          }
+
+          const row = rowsByDate.get(date) || { date };
+          const rateType = String(
+            record.type || record.rateType || record.rateName || "",
+          ).toUpperCase();
+          if (rateType === "SOFR") {
+            assignNumber(row, "sofr", record.percentRate);
+          }
+          assignNumber(row, "avg", record.average30day);
+          rowsByDate.set(date, row);
+        }
+
+        const rows = [...rowsByDate.values()]
+          .filter((row) => Number.isFinite(row.sofr) || Number.isFinite(row.avg))
+          .sort((left, right) => left.date.localeCompare(right.date));
+
+        quality.normalizedDateCount = rows.length;
+        quality.sofrObservationCount = rows.filter((row) => Number.isFinite(row.sofr)).length;
+        quality.averageObservationCount = rows.filter((row) => Number.isFinite(row.avg)).length;
+        quality.commonDateCount = rows.filter(
+          (row) => Number.isFinite(row.sofr) && Number.isFinite(row.avg),
+        ).length;
+
+        return { rows, quality };
       }
       function errorInfo(err, url) {
         return {
@@ -663,7 +722,8 @@
             throw e;
           }
           const json = await response.json();
-          const data = parse(json);
+          const normalized = normalizeMarketData(json, start, end);
+          const data = normalized.rows;
           if (!data.length) {
             const e = new Error(
               `The API returned ${json.refRates?.length || 0} records but no usable SOFR observations.`,
@@ -672,6 +732,7 @@
             throw e;
           }
           state.data = data;
+          state.dataQuality = normalized.quality;
           $("#downloadCsv").disabled = false;
           $("#exportSvg").disabled = false;
           updateMetrics();
