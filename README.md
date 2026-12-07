@@ -7,6 +7,7 @@ The dashboard runs directly from a local `file://` URL. It requires no installat
 ## Contents
 
 - [Purpose](#purpose)
+- [Project roadmap](#project-roadmap)
 - [Key features](#key-features)
 - [Quick start](#quick-start)
 - [Data source and definitions](#data-source-and-definitions)
@@ -38,6 +39,15 @@ This project provides a transparent way to:
 - Export displayed observations for analysis in Excel or another data tool.
 - Save the chart as a portable SVG vector image.
 - Preserve an auditable implementation that can be reviewed without a framework or build tool.
+
+## Project roadmap
+
+The project implementation sequence, acceptance criteria, phase maturity gates, and future coding
+session checklist are maintained in [`Roadmap.md`](Roadmap.md).
+
+Use the roadmap to select the next eligible task and to record completed, deferred, blocked, or
+reordered work. Keep detailed operating instructions in this README; keep priorities, dependencies,
+and maturity criteria in the roadmap.
 
 ## Key features
 
@@ -509,16 +519,9 @@ Review changes to the API host, links, or export behavior before distribution in
 
 ## Roadmap
 
-Lower-priority candidate enhancements include:
-
-- Dashboard button to download the already-loaded holiday calendar as formatted JSON
-- Keyboard navigation and ARIA announcements for chart observations
-- Interactive series visibility controls
-- Print-optimized reporting
-- Data-quality and provenance panel
-- Source-controlled FOMC decision annotations linked to official Federal Reserve statements
-
-The dashboard JSON-download button is intentionally lower priority because the stable `data` release already provides an automation-friendly JSON URL, checksum, and provenance manifest.
+Active priorities and maturity criteria are maintained in [`Roadmap.md`](Roadmap.md). That file is
+the authoritative checklist for future implementation sessions; this README documents current
+operation and maintenance procedures.
 
 ## Limitations
 
