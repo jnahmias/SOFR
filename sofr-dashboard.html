@@ -558,6 +558,18 @@
     <script>
       "use strict";
       const API_BASE = "https://markets.newyorkfed.org/api/rates/secured/all/search.json";
+      const DASHBOARD_VERSION = "1.2.0";
+      const GIT_COMMIT_ID = "$Format:%H$";
+      const DASHBOARD_BLOB_ID = "$Id$";
+
+      function displayedCommitId() {
+        return GIT_COMMIT_ID.startsWith("$Format:") ? "Working tree" : GIT_COMMIT_ID.slice(0, 12);
+      }
+
+      function displayedBlobId() {
+        const match = DASHBOARD_BLOB_ID.match(/^\$Id$$/);
+        return match ? match[1].slice(0, 12) : "Unavailable until Git rewrites the file";
+      }
       const $ = (s) => document.querySelector(s),
         svgNS = "http://www.w3.org/2000/svg";
       const state = {
@@ -771,6 +783,9 @@
           quality.outsideRangeCount ? `${quality.outsideRangeCount} record(s) outside range` : null,
         ].filter(Boolean);
         const items = [
+          ["Dashboard version", DASHBOARD_VERSION],
+          ["Git commit", displayedCommitId()],
+          ["Dashboard blob", displayedBlobId()],
           ["Requested range", `${formatDisplayDate(startDate)} – ${formatDisplayDate(endDate)}`],
           ["API records", quality.rawRecordCount ?? "—"],
           ["Chart dates", quality.normalizedDateCount ?? "—"],
@@ -927,6 +942,15 @@
         if (!state.data.length) return;
         const source = $("#chart").cloneNode(true);
         source.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+        const metadata = document.createElementNS(svgNS, "metadata");
+        metadata.textContent = JSON.stringify({
+          dashboardVersion: DASHBOARD_VERSION,
+          gitCommit: displayedCommitId(),
+          dashboardBlob: displayedBlobId(),
+          retrievedAt: state.retrievedAt?.toISOString() || null,
+          apiRequest: state.lastRequest,
+        });
+        source.prepend(metadata);
         const style = document.createElementNS(svgNS, "style");
         style.textContent = "text{font-family:Arial,sans-serif}";
         source.prepend(style);

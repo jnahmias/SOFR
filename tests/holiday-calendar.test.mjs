@@ -181,6 +181,13 @@ test("basis-point helper returns differences only for finite rates", () => {
   assert.equal(basisPointDifference(3.93, Number.NaN), null);
 });
 
+test("dashboard source supports commit and blob revision metadata", () => {
+  assert.match(dashboardSource, /const GIT_COMMIT_ID = "\$Format:%H\$"/);
+  assert.match(dashboardSource, /const DASHBOARD_BLOB_ID = "\$Id\$"/);
+  assert.match(dashboardSource, /function displayedCommitId\(\)/);
+  assert.match(dashboardSource, /function displayedBlobId\(\)/);
+});
+
 test("market normalization returns rows and quality counts", () => {
   const functionSource = extractFunction(dashboardSource, "normalizeMarketData");
   const normalizeMarketData = vm.runInNewContext(`(${functionSource})`);
