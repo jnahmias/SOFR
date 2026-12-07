@@ -123,6 +123,27 @@
         font-weight: 750;
         margin-top: 8px;
       }
+      .metric-change {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        margin-top: 7px;
+        font-size: 0.78rem;
+        font-weight: 750;
+      }
+      .metric-change.is-up {
+        color: #166534;
+      }
+      .metric-change.is-down {
+        color: #991b1b;
+      }
+      .metric-change.is-flat,
+      .metric-change.is-unavailable {
+        color: var(--muted);
+      }
+      .metric-change-indicator {
+        font-size: 0.72rem;
+      }
       .metric .detail {
         font-size: 0.78rem;
         color: var(--muted);
@@ -492,11 +513,13 @@
           <div class="label">Latest SOFR</div>
           <div class="value" id="sofrValue" style="color: var(--blue)">—</div>
           <div class="detail" id="sofrDetail">Waiting for data</div>
+          <div id="sofrChange" class="metric-change is-unavailable">—</div>
         </div>
         <div class="card metric">
           <div class="label">30-Day Average</div>
           <div class="value" id="avgValue" style="color: var(--orange)">—</div>
           <div class="detail" id="avgDetail">Waiting for data</div>
+          <div id="avgChange" class="metric-change is-unavailable">—</div>
         </div>
         <div class="card metric">
           <div class="label">
@@ -1081,6 +1104,23 @@
         a.click();
         setTimeout(() => URL.revokeObjectURL(url), 0);
       }
+      function renderPriorReadingChange(target, latestReading, priorReading, property) {
+        const element = $(target);
+        if (!latestReading || !priorReading) {
+          element.className = "metric-change is-unavailable";
+          element.textContent = "Prior reading unavailable";
+          return;
+        }
+        const change = basisPointDifference(latestReading[property], priorReading[property]);
+        const direction = change > 0 ? "up" : change < 0 ? "down" : "flat";
+        const indicator = change > 0 ? "▲" : change < 0 ? "▼" : "◆";
+        const sign = change > 0 ? "+" : "";
+        element.className = `metric-change is-${direction}`;
+        element.innerHTML =
+          `<span class="metric-change-indicator" aria-hidden="true">${indicator}</span>` +
+          `<span>${sign}${change.toFixed(3)} bp since ${formatDisplayDate(priorReading.date)}</span>`;
+      }
+
       function updateMetrics() {
         const d = state.data;
         // Daily SOFR is published on the following business day. SOFR Averages use their displayed value date.
@@ -1088,8 +1128,10 @@
         const avgRows = d.filter((x) => Number.isFinite(x.avg));
         const commonRows = d.filter((x) => Number.isFinite(x.sofr) && Number.isFinite(x.avg));
         const latestSofr = sofrRows.at(-1),
+          priorSofr = sofrRows.at(-2),
           firstSofr = sofrRows[0];
         const latestAvg = avgRows.at(-1),
+          priorAvg = avgRows.at(-2),
           firstAvg = avgRows[0];
         updateFreshness(latestAvg);
         const latestCommon = commonRows.at(-1);
@@ -1111,6 +1153,8 @@
         $("#avgDetail").textContent = latestAvg
           ? `Value and publication date ${formatDisplayDate(latestAvg.date)}${aChange === null ? "" : ` · ${aChange >= 0 ? "+" : ""}${aChange.toFixed(1)} bp over range`}`
           : "No 30-day average in range";
+        renderPriorReadingChange("#sofrChange", latestSofr, priorSofr, "sofr");
+        renderPriorReadingChange("#avgChange", latestAvg, priorAvg, "avg");
         $("#spreadDetail").textContent = latestCommon
           ? `Common value date ${formatDisplayDate(latestCommon.date)} · available ${formatDisplayDate(nextPublicationDay(latestCommon.date))}`
           : "No date contains both series";

@@ -229,6 +229,19 @@ test("remaining dashboard enhancements are present", () => {
   }
 });
 
+test("latest rate tiles include prior-reading net changes", () => {
+  assert.match(dashboardSource, /id="sofrChange"/);
+  assert.match(dashboardSource, /id="avgChange"/);
+  assert.match(dashboardSource, /function renderPriorReadingChange\(/);
+  assert.match(
+    dashboardSource,
+    /basisPointDifference\(latestReading\[property\], priorReading\[property\]\)/,
+  );
+  for (const indicator of ["▲", "▼", "◆"]) {
+    assert.match(dashboardSource, new RegExp(indicator));
+  }
+});
+
 test("market normalization returns rows and quality counts", () => {
   const functionSource = extractFunction(dashboardSource, "normalizeMarketData");
   const normalizeMarketData = vm.runInNewContext(`(${functionSource})`);
