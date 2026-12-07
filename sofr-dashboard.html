@@ -567,8 +567,14 @@
       }
 
       function displayedBlobId() {
-        const match = DASHBOARD_BLOB_ID.match(/^\$Id$$/);
-        return match ? match[1].slice(0, 12) : "Unavailable until Git rewrites the file";
+        const prefix = "$" + "Id: ";
+        const suffix = " $";
+        if (!DASHBOARD_BLOB_ID.startsWith(prefix) || !DASHBOARD_BLOB_ID.endsWith(suffix)) {
+          return "Unavailable until Git rewrites the file";
+        }
+
+        const objectId = DASHBOARD_BLOB_ID.slice(prefix.length, -suffix.length);
+        return /^[0-9a-f]{40,64}$/.test(objectId) ? objectId.slice(0, 12) : "Invalid blob ID";
       }
       const $ = (s) => document.querySelector(s),
         svgNS = "http://www.w3.org/2000/svg";

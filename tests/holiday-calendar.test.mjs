@@ -183,7 +183,7 @@ test("basis-point helper returns differences only for finite rates", () => {
 
 test("dashboard source supports commit and blob revision metadata", () => {
   assert.match(dashboardSource, /const GIT_COMMIT_ID = "\$Format:%H\$"/);
-  assert.match(dashboardSource, /const DASHBOARD_BLOB_ID = "\$Id\$"/);
+  assert.match(dashboardSource, /const DASHBOARD_BLOB_ID = "\$Id(?:: [0-9a-f]{40,64} )?\$"/);
   assert.match(dashboardSource, /function displayedCommitId\(\)/);
   assert.match(dashboardSource, /function displayedBlobId\(\)/);
 });
