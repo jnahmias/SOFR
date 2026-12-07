@@ -242,6 +242,28 @@ test("latest rate tiles include prior-reading net changes", () => {
   }
 });
 
+test("y-axis aligns its domain and ticks to one-eighth percentage points", () => {
+  const functionSource = extractFunction(dashboardSource, "calculateEighthPointAxis");
+  const calculateEighthPointAxis = vm.runInNewContext(`(${functionSource})`);
+  const axis = calculateEighthPointAxis([3.68, 3.93]);
+
+  assert.equal(axis.minimum, 3.5);
+  assert.equal(axis.maximum, 4.125);
+  assert.deepEqual(JSON.parse(JSON.stringify(axis.ticks)), [3.5, 3.625, 3.75, 3.875, 4, 4.125]);
+  for (const tick of axis.ticks) {
+    assert.equal(Number.isInteger(tick / 0.125), true);
+  }
+});
+
+test("one-eighth percentage-point labels omit unnecessary trailing zeros", () => {
+  const functionSource = extractFunction(dashboardSource, "formatEighthPointPercent");
+  const formatEighthPointPercent = vm.runInNewContext(`(${functionSource})`);
+
+  assert.equal(formatEighthPointPercent(3.625), "3.625%");
+  assert.equal(formatEighthPointPercent(3.75), "3.75%");
+  assert.equal(formatEighthPointPercent(4), "4%");
+});
+
 test("market normalization returns rows and quality counts", () => {
   const functionSource = extractFunction(dashboardSource, "normalizeMarketData");
   const normalizeMarketData = vm.runInNewContext(`(${functionSource})`);
