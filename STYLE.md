@@ -92,14 +92,16 @@ Because browsers still treat whitespace around inline elements as significant, u
 `<!-- prettier-ignore -->` immediately before a fragment when formatting could change visible
 spacing, punctuation, or inline layout. Protect only the smallest practical fragment.
 
-The dashboard currently protects:
+Prefer restructuring markup so whitespace is explicit before adding an ignore comment. For
+example, place an information glyph in its own child element and keep punctuation inside the link
+or text node it belongs to.
 
-- The spread information icon because literal `i` text is adjacent to a nested tooltip span.
-- The data-source paragraph because punctuation immediately follows an anchor and `<br />`
-  elements create deliberate spacing.
+A `prettier-ignore` comment applies to the next complete HTML node; it cannot end at an individual
+word inside that node. Protect only the smallest complete node that requires stable whitespace.
+The dashboard currently requires no protected HTML fragments.
 
-Keep protected fragments manually readable and within the normal width limit when practical. Do
-not use `prettier-ignore` to preserve compressed markup or avoid ordinary formatting.
+Keep any future protected fragment manually readable and within the normal width limit when
+practical. Do not use `prettier-ignore` to preserve compressed markup or avoid ordinary formatting.
 
 ### Void elements
 
