@@ -21,6 +21,7 @@ The dashboard runs directly from a local `file://` URL. It requires no installat
 - [Testing and validation](#testing-and-validation)
 - [Troubleshooting](#troubleshooting)
 - [Repository workflow](#repository-workflow)
+- [Source style and formatting](#source-style-and-formatting)
 - [Operational maintenance](#operational-maintenance)
 - [Security and privacy](#security-and-privacy)
 - [Roadmap](#roadmap)
@@ -442,6 +443,39 @@ Create and verify it after accepted changes:
 git bundle create SOFR.bundle main
 git bundle verify SOFR.bundle
 ```
+
+## Source style and formatting
+
+Repository source follows the standards in [`STYLE.md`](STYLE.md). The policy defines HTML,
+CSS, JavaScript, JSON, YAML, Markdown, Git, and review conventions, including:
+
+- 2-space indentation and LF line endings
+- 100-character preferred line width
+- Expanded HTML, CSS, and JavaScript rather than compressed source
+- JavaScript semicolons, double quotes, trailing commas, and required control-flow braces
+- One CSS declaration per line
+- Prettier-compatible deterministic formatting
+- Isolated formatting-only commits with behavioral validation
+
+The mechanical formatter configuration is stored in `.prettierrc.json`; generated and binary
+artifacts are excluded through `.prettierignore`. Prettier is a development tool only and does
+not change the dashboard's dependency-free runtime.
+
+Check formatting with the pinned formatter version:
+
+```bash
+npx prettier@3.7.4 --check .
+```
+
+Apply formatting with:
+
+```bash
+npx prettier@3.7.4 --write .
+```
+
+Do not combine a whole-file reformat with a functional change. The initial reformat of
+`sofr-dashboard.html` should be a dedicated behavior-neutral commit, followed by regenerated
+feature patches against the formatted source.
 
 ## Operational maintenance
 

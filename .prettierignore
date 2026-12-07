@@ -1,0 +1,15 @@
+# Git and release artifacts
+.git/
+*.bundle
+*.gitbundle
+*.xls
+
+# Generated distribution artifacts
+dist/
+sifma-us-holidays.json
+sifma-us-holidays.json.sha256
+sifma-us-holidays.manifest.json
+
+# Downloaded or temporary files
+*.tmp
+*.bak
