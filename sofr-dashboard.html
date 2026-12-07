@@ -425,12 +425,6 @@
             Average.
           </p>
         </div>
-        <div class="presets" aria-label="Date-range presets">
-          <button data-days="92">3M</button>
-          <button data-days="365" class="active">1Y</button>
-          <button data-days="1095">3Y</button>
-          <button data-days="1826">5Y</button>
-        </div>
       </header>
       <div class="calendar-warning" id="calendarWarning" role="status"></div>
       <section class="metrics" aria-label="Current metrics">
@@ -472,6 +466,12 @@
               <input id="endDate" type="date" />
             </div>
             <button id="update" class="primary">Update</button>
+            <div class="presets" aria-label="Date-range presets">
+              <button data-days="92">3M</button>
+              <button data-days="365" class="active">1Y</button>
+              <button data-days="1095">3Y</button>
+              <button data-days="1826">5Y</button>
+            </div>
             <button id="downloadCsv" type="button" disabled>Download CSV</button>
             <button id="exportSvg" type="button" disabled>Save chart as SVG</button>
           </div>
