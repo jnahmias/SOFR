@@ -152,6 +152,22 @@ test("dashboard loads the calendar as a classic sibling script", () => {
 });
 
 
+test("New York ISO date uses the prior local day before the EST midnight boundary", () => {
+  const functionSource = extractFunction(dashboardSource, "isoDateInNewYork");
+  const isoDateInNewYork = vm.runInNewContext(`(${functionSource})`);
+
+  assert.equal(isoDateInNewYork(new Date("2026-12-08T04:30:00Z")), "2026-12-07");
+  assert.equal(isoDateInNewYork(new Date("2026-12-08T05:30:00Z")), "2026-12-08");
+});
+
+test("New York ISO date uses the prior local day before the EDT midnight boundary", () => {
+  const functionSource = extractFunction(dashboardSource, "isoDateInNewYork");
+  const isoDateInNewYork = vm.runInNewContext(`(${functionSource})`);
+
+  assert.equal(isoDateInNewYork(new Date("2026-07-08T03:30:00Z")), "2026-07-07");
+  assert.equal(isoDateInNewYork(new Date("2026-07-08T04:30:00Z")), "2026-07-08");
+});
+
 test("missing calendar returns an invalid validation result with no full-close dates", () => {
   const validateSource = extractFunction(dashboardSource, "validateHolidayCalendar");
   const validateHolidayCalendar = vm.runInNewContext(`(${validateSource})`);

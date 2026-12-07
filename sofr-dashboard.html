@@ -694,13 +694,20 @@
           $("#update").disabled = false;
         }
       }
-      function easternDateString(date = new Date()) {
-        return new Intl.DateTimeFormat("en-CA", {
+      function isoDateInNewYork(date = new Date()) {
+        const dateParts = new Intl.DateTimeFormat("en-US", {
           timeZone: "America/New_York",
           year: "numeric",
           month: "2-digit",
           day: "2-digit",
-        }).format(date);
+        }).formatToParts(date);
+        const values = Object.fromEntries(
+          dateParts
+            .filter((part) => part.type !== "literal")
+            .map((part) => [part.type, part.value]),
+        );
+
+        return `${values.year}-${values.month}-${values.day}`;
       }
       function updateFreshness(latestAvg) {
         const badge = $("#freshness");
@@ -709,7 +716,7 @@
           badge.textContent = "No average data";
           return;
         }
-        const today = easternDateString(),
+        const today = isoDateInNewYork(),
           candidate = new Date(today + "T12:00:00Z");
         while (
           candidate.getUTCDay() === 0 ||
