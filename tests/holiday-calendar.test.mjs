@@ -207,6 +207,12 @@ test("blob ID parser contains no second expandable ident marker", () => {
   assert.match(functionSource, /const prefix = "\$" \+ "Id: ";/);
 });
 
+test("dashboard explains how to inspect a blob ID", () => {
+  assert.match(dashboardSource, /git show <blob-id>/);
+  assert.match(dashboardSource, /git cat-file -p <blob-id>/);
+  assert.match(dashboardSource, /aria-label="About \${label}"/);
+});
+
 test("market normalization returns rows and quality counts", () => {
   const functionSource = extractFunction(dashboardSource, "normalizeMarketData");
   const normalizeMarketData = vm.runInNewContext(`(${functionSource})`);

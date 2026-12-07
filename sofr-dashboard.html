@@ -791,7 +791,11 @@
         const items = [
           ["Dashboard version", DASHBOARD_VERSION],
           ["Git commit", displayedCommitId()],
-          ["Dashboard blob", displayedBlobId()],
+          [
+            "Dashboard blob",
+            displayedBlobId(),
+            "Use this blob ID with git show <blob-id> or git cat-file -p <blob-id> to inspect the exact dashboard source stored by Git.",
+          ],
           ["Requested range", `${formatDisplayDate(startDate)} – ${formatDisplayDate(endDate)}`],
           ["API records", quality.rawRecordCount ?? "—"],
           ["Chart dates", quality.normalizedDateCount ?? "—"],
@@ -822,10 +826,13 @@
           ["Warnings", warnings.length ? warnings.join("; ") : "None"],
         ];
         $("#provenanceGrid").innerHTML = items
-          .map(
-            ([label, value]) =>
-              `<div class="provenance-item"><dt>${label}</dt><dd class="${label === "Warnings" && value !== "None" ? "quality-warning" : ""}">${value}</dd></div>`,
-          )
+          .map(([label, value, help]) => {
+            const helpMarkup = help
+              ? ` <span class="info-tip" tabindex="0" role="img" aria-label="About ${label}" title="${help}"><span aria-hidden="true">i</span></span>`
+              : "";
+            const warningClass = label === "Warnings" && value !== "None" ? "quality-warning" : "";
+            return `<div class="provenance-item"><dt>${label}${helpMarkup}</dt><dd class="${warningClass}">${value}</dd></div>`;
+          })
           .join("");
       }
       async function load(start = $("#startDate").value, end = $("#endDate").value) {
