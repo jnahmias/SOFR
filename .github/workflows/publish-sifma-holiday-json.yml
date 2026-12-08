@@ -36,6 +36,10 @@ jobs:
           ref: main
           fetch-depth: 1
 
+      - name: Capture checked-out source revision
+        id: source
+        run: echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
       - name: Generate deterministic JSON
         run: node scripts/generate-holiday-json.mjs dist/${{ env.ASSET_NAME }}
 
@@ -52,7 +56,7 @@ jobs:
 
       - name: Create checksum and manifest
         env:
-          SOURCE_COMMIT: ${{ github.sha }}
+          SOURCE_COMMIT: ${{ steps.source.outputs.commit }}
           WORKFLOW_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           cd dist
@@ -68,6 +72,19 @@ jobs:
               workflowRun: process.env.WORKFLOW_RUN_URL
             };
             fs.writeFileSync("sifma-us-holidays.manifest.json", JSON.stringify(manifest, null, 2) + "\n");
+          '
+
+      - name: Verify manifest source revision
+        env:
+          EXPECTED_COMMIT: ${{ steps.source.outputs.commit }}
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const manifest = JSON.parse(fs.readFileSync("dist/sifma-us-holidays.manifest.json", "utf8"));
+            if (manifest.sourceCommit !== process.env.EXPECTED_COMMIT) {
+              throw new Error(`Manifest source ${manifest.sourceCommit} does not match ${process.env.EXPECTED_COMMIT}.`);
+            }
+            console.log(`Manifest source commit: ${manifest.sourceCommit}`);
           '
 
       - name: Create stable data release if absent
