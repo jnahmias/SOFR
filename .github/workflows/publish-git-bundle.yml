@@ -113,6 +113,6 @@ jobs:
             echo "Restore with:"
             echo
             echo '```bash'
-            echo "git clone ${BUNDLE_NAME} PBSKids"
+            echo "git clone ${BUNDLE_NAME} SOFR"
             echo '```'
           } >> "${GITHUB_STEP_SUMMARY}"
