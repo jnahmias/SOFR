@@ -654,6 +654,7 @@
     <script>
       "use strict";
       const API_BASE = "https://markets.newyorkfed.org/api/rates/secured/all/search.json";
+      const REQUEST_TIMEOUT_MS = 20_000;
       const DASHBOARD_VERSION = "1.2.0";
       const GIT_COMMIT_ID = "$Format:%H$";
       const DASHBOARD_BLOB_ID = "$Id$";
@@ -933,6 +934,46 @@
           })
           .join("");
       }
+      function classifyRequestFailure(error) {
+        if (error.name === "AbortError" && error.message === "Request timed out") return "timeout";
+        if (error.name === "AbortError") return "cancelled";
+        if (error.name === "SyntaxError") return "invalid-json";
+        if (error.name === "DataValidationError") return "no-usable-data";
+        if (error.name === "HttpError") {
+          if (error.status === 429) return "rate-limited";
+          if (error.status >= 500) return "http-server";
+          return "http-client";
+        }
+        if (error.name === "TypeError") return "network";
+        return "network";
+      }
+
+      function requestFailurePresentation(category, error) {
+        const presentations = {
+          timeout: ["Request timed out", "The New York Fed request exceeded 20 seconds.", true],
+          network: [
+            "Cross-origin or network request failed",
+            "Check connectivity, proxy, VPN, firewall, browser security controls, and Developer Tools.",
+            true,
+          ],
+          "rate-limited": [
+            "Request rate limited",
+            "The New York Fed endpoint returned HTTP 429.",
+            true,
+          ],
+          "http-server": ["New York Fed service error", error.message, true],
+          "http-client": ["Request was rejected", error.message, false],
+          "invalid-json": ["Invalid API response", "The response was not valid JSON.", true],
+          "no-usable-data": ["No usable data", error.message, false],
+        };
+        const [title, message, retryable] = presentations[category] || [
+          "Data could not be loaded",
+          error.message,
+          true,
+        ];
+        return { title, message, retryable };
+      }
+
       function isCurrentRequest(requestSequence, activeRequestSequence) {
         return requestSequence === activeRequestSequence;
       }
@@ -942,6 +983,10 @@
         const controller = new AbortController();
         const requestSequence = ++state.activeRequestSequence;
         state.activeRequestController = controller;
+        const timeoutId = setTimeout(
+          () => controller.abort(new DOMException("Request timed out", "AbortError")),
+          REQUEST_TIMEOUT_MS,
+        );
         const url = `${API_BASE}?startDate=${encodeURIComponent(start)}&endDate=${encodeURIComponent(end)}&type=rate`;
         state.lastRequest = url;
         $("#apiLink").href = url;
@@ -960,6 +1005,7 @@
               `New York Fed API returned HTTP ${response.status} ${response.statusText}`,
             );
             e.name = "HttpError";
+            e.status = response.status;
             throw e;
           }
           const json = await response.json();
@@ -986,23 +1032,25 @@
           $("#timestamp").textContent =
             `Data retrieved ${new Date().toLocaleString("en-US", { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit", timeZoneName: "short" })}`;
         } catch (err) {
-          if (
-            err.name === "AbortError" ||
-            !isCurrentRequest(requestSequence, state.activeRequestSequence)
-          ) {
-            return;
-          }
+          if (!isCurrentRequest(requestSequence, state.activeRequestSequence)) return;
+          const failure =
+            controller.signal.reason?.message === "Request timed out"
+              ? controller.signal.reason
+              : err;
+          const category = classifyRequestFailure(failure);
+          if (category === "cancelled") return;
+          const presentation = requestFailurePresentation(category, failure);
           $("#errorPanel").style.display = "block";
-          $("#errorTitle").textContent =
-            err.name === "TypeError"
-              ? "Cross-origin or network request failed"
-              : "Data could not be loaded";
-          $("#errorMessage").textContent =
-            err.name === "TypeError"
-              ? "The browser could not read the New York Fed response. Check connectivity, browser security controls, and the request in Developer Tools."
-              : err.message;
-          $("#debug").textContent = JSON.stringify(errorInfo(err, url), null, 2);
+          $("#errorTitle").textContent = presentation.title;
+          $("#errorMessage").textContent = presentation.message;
+          $("#retry").style.display = presentation.retryable ? "inline-flex" : "none";
+          $("#debug").textContent = JSON.stringify(
+            { ...errorInfo(failure, url), category, retryable: presentation.retryable },
+            null,
+            2,
+          );
         } finally {
+          clearTimeout(timeoutId);
           if (isCurrentRequest(requestSequence, state.activeRequestSequence)) {
             $("#loading").style.display = "none";
             $("#update").disabled = false;

@@ -275,7 +275,34 @@ test("request sequencing accepts only the active response", () => {
 test("dashboard aborts an earlier request without presenting an error", () => {
   assert.match(dashboardSource, /activeRequestController\?\.abort\(\)/);
   assert.match(dashboardSource, /signal: controller\.signal/);
-  assert.match(dashboardSource, /err\.name === "AbortError"/);
+  assert.match(dashboardSource, /category === "cancelled"/);
+});
+
+test("request failures are classified for retry behavior", () => {
+  const classifySource = extractFunction(dashboardSource, "classifyRequestFailure");
+  const classifyRequestFailure = vm.runInNewContext(`(${classifySource})`);
+  const http = (status) =>
+    Object.assign(new Error(`HTTP ${status}`), { name: "HttpError", status });
+
+  assert.equal(
+    classifyRequestFailure(new DOMException("Request timed out", "AbortError")),
+    "timeout",
+  );
+  assert.equal(classifyRequestFailure(new DOMException("Cancelled", "AbortError")), "cancelled");
+  assert.equal(classifyRequestFailure(http(429)), "rate-limited");
+  assert.equal(classifyRequestFailure(http(503)), "http-server");
+  assert.equal(classifyRequestFailure(http(404)), "http-client");
+  assert.equal(classifyRequestFailure(new SyntaxError("bad JSON")), "invalid-json");
+  assert.equal(classifyRequestFailure(new TypeError("network")), "network");
+});
+
+test("request failure presentation distinguishes retryable categories", () => {
+  const functionSource = extractFunction(dashboardSource, "requestFailurePresentation");
+  const requestFailurePresentation = vm.runInNewContext(`(${functionSource})`);
+
+  assert.equal(requestFailurePresentation("timeout", new Error()).retryable, true);
+  assert.equal(requestFailurePresentation("http-client", new Error("HTTP 404")).retryable, false);
+  assert.equal(requestFailurePresentation("no-usable-data", new Error("empty")).retryable, false);
 });
 
 test("market normalization returns rows and quality counts", () => {
