@@ -45,10 +45,10 @@ When checking an item, add the implementing commit ID or pull request where usef
 
 ## 1. Cleanup formatting debt
 
-- [ ] Format repository support files covered by the active style policy.
-- [ ] Keep the cleanup behavior-neutral and isolated from functional changes.
-- [ ] Confirm the selected formatting inventory is explicit and stable.
-- [ ] Exclude generated, binary, release, and downloaded artifacts.
+- [x] Format repository support files covered by the active style policy.
+- [x] Keep the cleanup behavior-neutral and isolated from functional changes.
+- [x] Confirm the selected formatting inventory is explicit and stable.
+- [x] Exclude generated, binary, release, and downloaded artifacts.
 
 ### Target formatting inventory
 
@@ -71,17 +71,17 @@ npx --yes prettier@3.7.4 --check \
   .github/workflows/*.yml
 ```
 
-- [ ] The command succeeds without modifying files.
-- [ ] Existing Node.js tests continue to pass.
-- [ ] `git diff --check` reports no errors.
+- [x] The command succeeds without modifying files.
+- [x] Existing Node.js tests continue to pass.
+- [x] `git diff --check` reports no errors.
 
 ## 2. Fix JSON workflow source-commit provenance
 
-- [ ] Capture the actual checked-out commit with `git rev-parse HEAD` after checkout.
-- [ ] Use the captured commit in `sifma-us-holidays.manifest.json`.
-- [ ] Stop using event-scoped `${{ github.sha }}` as the source revision.
-- [ ] Print the checked-out and manifest commits before publication.
-- [ ] Verify push, schedule, and `workflow_dispatch` runs.
+- [x] Capture the actual checked-out commit with `git rev-parse HEAD` after checkout.
+- [x] Use the captured commit in `sifma-us-holidays.manifest.json`.
+- [x] Stop using event-scoped `${{ github.sha }}` as the source revision.
+- [x] Print the checked-out and manifest commits before publication.
+- [x] Verify push, schedule, and `workflow_dispatch` runs.
 
 ### Exit criteria
 
@@ -89,31 +89,31 @@ npx --yes prettier@3.7.4 --check \
 manifest.sourceCommit == git rev-parse HEAD
 ```
 
-- [ ] The equality holds for all supported workflow triggers.
-- [ ] Generated JSON remains deterministic.
-- [ ] The source commit is preserved in the provenance manifest, not the canonical JSON payload.
+- [x] The equality holds for all supported workflow triggers.
+- [x] Generated JSON remains deterministic.
+- [x] The source commit is preserved in the provenance manifest, not the canonical JSON payload.
 
 ## 3. Prevent stale API responses from replacing current data
 
-- [ ] Add an `AbortController` for the active New York Fed request.
-- [ ] Add a monotonically increasing request sequence.
-- [ ] Abort an earlier request when a new range is requested.
-- [ ] Ignore any response whose sequence is no longer active.
-- [ ] Ensure a cancelled request does not clear or replace valid displayed data.
-- [ ] Ensure a cancelled request does not update metrics, chart, freshness, provenance, or timestamps.
+- [x] Add an `AbortController` for the active New York Fed request.
+- [x] Add a monotonically increasing request sequence.
+- [x] Abort an earlier request when a new range is requested.
+- [x] Ignore any response whose sequence is no longer active.
+- [x] Ensure a cancelled request does not clear or replace valid displayed data.
+- [x] Ensure a cancelled request does not update metrics, chart, freshness, provenance, or timestamps.
 
 ### Required tests
 
-- [ ] Current request sequence is accepted.
-- [ ] Stale request sequence is rejected.
-- [ ] Cancellation is not presented as an API failure.
-- [ ] A later request remains authoritative when an earlier request finishes last.
+- [x] Current request sequence is accepted.
+- [x] Stale request sequence is rejected.
+- [x] Cancellation is not presented as an API failure.
+- [x] A later request remains authoritative when an earlier request finishes last.
 
 ## 4. Classify API timeouts, failures, and retryable responses
 
-- [ ] Add a 20-second request timeout.
-- [ ] Distinguish cancellation from timeout.
-- [ ] Define structured failure categories.
+- [x] Add a 20-second request timeout.
+- [x] Distinguish cancellation from timeout.
+- [x] Define structured failure categories.
 
 ### Required categories
 
@@ -130,48 +130,48 @@ no-usable-data
 
 ### Retry policy
 
-| Category | User guidance | Retry offered |
-|---|---|---:|
-| Cancelled | No visible failure | No |
-| Timeout | Request exceeded the configured limit | Yes |
-| Network | Check connectivity, proxy, VPN, firewall, or browser policy | Yes |
-| HTTP 429 | New York Fed endpoint may be rate-limiting | Yes |
-| HTTP 500-599 | Upstream service failure | Yes |
-| HTTP 400-499 | Review request dates and parameters | Conditional |
-| Invalid JSON | Response could not be interpreted | Yes |
-| No usable data | Broaden the selected date range | No |
+| Category       | User guidance                                               | Retry offered |
+| -------------- | ----------------------------------------------------------- | ------------: |
+| Cancelled      | No visible failure                                          |            No |
+| Timeout        | Request exceeded the configured limit                       |           Yes |
+| Network        | Check connectivity, proxy, VPN, firewall, or browser policy |           Yes |
+| HTTP 429       | New York Fed endpoint may be rate-limiting                  |           Yes |
+| HTTP 500-599   | Upstream service failure                                    |           Yes |
+| HTTP 400-499   | Review request dates and parameters                         |   Conditional |
+| Invalid JSON   | Response could not be interpreted                           |           Yes |
+| No usable data | Broaden the selected date range                             |            No |
 
 ### Exit criteria
 
-- [ ] Each category has deterministic tests.
-- [ ] Diagnostic details retain the request URL and applicable HTTP status.
-- [ ] Retry guidance matches the category.
-- [ ] Aborted requests remain silent.
+- [x] Each category has deterministic tests.
+- [x] Diagnostic details retain the request URL and applicable HTTP status.
+- [x] Retry guidance matches the category.
+- [x] Aborted requests remain silent.
 
 ## 5. Add CI formatting enforcement without a lockfile
 
-- [ ] Add `npx --yes prettier@3.7.4 --check` to the fast CI job.
-- [ ] Use the explicit formatting inventory from Phase 1.1.
-- [ ] Run formatting before Node.js tests and embedded-script syntax validation.
-- [ ] Document that CI requires npm registry availability for the formatter step.
+- [x] Add `npx --yes prettier@3.7.4 --check` to the fast CI job.
+- [x] Use the explicit formatting inventory from Phase 1.1.
+- [x] Run formatting before Node.js tests and embedded-script syntax validation.
+- [x] Document that CI requires npm registry availability for the formatter step.
 
 ### Exit criteria
 
-- [ ] A deliberate formatting violation fails CI.
-- [ ] A formatter-clean branch passes CI.
-- [ ] Dashboard runtime requirements remain unchanged.
+- [x] A deliberate formatting violation fails CI.
+- [x] A formatter-clean branch passes CI.
+- [x] Dashboard runtime requirements remain unchanged.
 
 ## 6. Monitor official SIFMA calendar sources
 
-- [ ] Add a read-only scheduled workflow for the current SIFMA Holiday Schedule.
-- [ ] Monitor the SIFMA U.S. Holiday Archive.
-- [ ] Extract only the U.S. fixed-income schedule content.
-- [ ] Normalize presentation-only whitespace before comparison.
-- [ ] Store or compare a normalized fingerprint.
-- [ ] Upload retrieved excerpts as workflow artifacts.
-- [ ] Open or update one GitHub issue when a difference is detected.
-- [ ] Distinguish a source-content change from extraction or page-structure failure.
-- [ ] Never modify `sifma-us-holidays.js` automatically.
+- [x] Add a read-only scheduled workflow for the current SIFMA Holiday Schedule.
+- [x] Monitor the SIFMA U.S. Holiday Archive.
+- [x] Extract only the U.S. fixed-income schedule content.
+- [x] Normalize presentation-only whitespace before comparison.
+- [x] Store or compare a normalized fingerprint.
+- [x] Upload retrieved excerpts as workflow artifacts.
+- [x] Open or update one GitHub issue when a difference is detected.
+- [x] Distinguish a source-content change from extraction or page-structure failure.
+- [x] Never modify `sifma-us-holidays.js` automatically.
 
 ### Workflow permissions
 
@@ -183,33 +183,33 @@ permissions:
 
 ### Exit criteria
 
-- [ ] An unchanged page produces no new issue.
-- [ ] A simulated schedule change produces a review issue.
-- [ ] A simulated extraction failure produces a maintenance issue with different wording.
-- [ ] The issue includes source URL, detection time, previous fingerprint, current fingerprint, and
+- [x] An unchanged page produces no new issue.
+- [x] A simulated schedule change produces a review issue.
+- [x] A simulated extraction failure produces a maintenance issue with different wording.
+- [x] The issue includes source URL, detection time, previous fingerprint, current fingerprint, and
       workflow-run URL.
-- [ ] Human review remains required before changing maintained calendar data.
+- [x] Human review remains required before changing maintained calendar data.
 
 ## 7. Update README and operational procedures
 
-- [ ] Document request cancellation and stale-response protection.
-- [ ] Document timeout and failure categories.
-- [ ] Document retry behavior.
-- [ ] Document the CI formatting command and inventory.
-- [ ] Document SIFMA monitoring cadence and human-review procedure.
-- [ ] Document calendar extension beyond 2027.
-- [ ] Document JSON workflow source-commit semantics.
-- [ ] Update the test count and validation commands.
-- [ ] Remove implemented items from the README roadmap.
+- [x] Document request cancellation and stale-response protection.
+- [x] Document timeout and failure categories.
+- [x] Document retry behavior.
+- [x] Document the CI formatting command and inventory.
+- [x] Document SIFMA monitoring cadence and human-review procedure.
+- [x] Document calendar extension beyond 2027.
+- [x] Document JSON workflow source-commit semantics.
+- [x] Update the test count and validation commands.
+- [x] Remove implemented items from the README roadmap.
 
 ## Phase 1 maturity gate
 
-- [ ] Formatting is clean locally and in CI.
-- [ ] JSON manifest provenance matches the checked-out revision.
-- [ ] Stale responses cannot update the UI.
-- [ ] Timeout and failure categories are tested.
-- [ ] SIFMA monitoring alerts without changing production data.
-- [ ] README procedures describe actual behavior.
+- [x] Formatting is clean locally and in CI.
+- [x] JSON manifest provenance matches the checked-out revision.
+- [x] Stale responses cannot update the UI.
+- [x] Timeout and failure categories are tested.
+- [x] SIFMA monitoring alerts without changing production data.
+- [x] README procedures describe actual behavior.
 
 # Phase 2: maintainability, accessibility, chart quality, and release hardening
 
@@ -272,10 +272,10 @@ Prior reading unavailable
 - [ ] Use adaptive label strides.
 
 | Tick count | Label stride | Label interval |
-|---:|---:|---:|
-| 1-16 | 1 | 0.125 pp |
-| 17-32 | 2 | 0.25 pp |
-| 33+ | 4 | 0.5 pp |
+| ---------: | -----------: | -------------: |
+|       1-16 |            1 |       0.125 pp |
+|      17-32 |            2 |        0.25 pp |
+|        33+ |            4 |         0.5 pp |
 
 - [ ] Use lighter styling for minor gridlines.
 - [ ] Consider suppressing alternate minor lines above 64 ticks.

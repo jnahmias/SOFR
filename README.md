@@ -216,6 +216,18 @@ Normalize by effectiveDate
 Metrics, SVG chart, CSV export, and diagnostics
 ```
 
+### Request lifecycle and failure handling
+
+Only the newest range request may update the dashboard. Starting a request aborts the previous
+request and advances an internal sequence number; a response is applied only while its sequence
+remains active. Aborted requests are silent and do not clear valid data or update metrics, chart,
+freshness, provenance, or retrieval timestamps.
+
+Requests time out after 20 seconds. Failures are classified as cancellation, timeout, network,
+client HTTP error, rate limiting, server HTTP error, invalid JSON, or no usable data. Retry is
+offered for timeout, network, HTTP 429, HTTP 5xx, and invalid-JSON failures. HTTP client errors and
+empty usable datasets require a date-range or request correction instead of an unchanged retry.
+
 ## Browser and CORS requirements
 
 Local `file://` access has been tested successfully in Microsoft Edge and Mozilla Firefox. The tested New York Fed response allowed the opaque local-file origin with:
@@ -354,6 +366,21 @@ The suite verifies:
 - Embedded dashboard JavaScript syntax
 
 `.github/workflows/test.yml` runs the tests on pushes to `main`, pull requests, and manual dispatch with read-only repository permissions.
+
+### Formatting validation
+
+The fast CI workflow runs the pinned formatter without a package lockfile:
+
+```bash
+npx --yes prettier@3.7.4 --check \
+  sofr-dashboard.html \
+  sifma-us-holidays.js \
+  scripts/*.mjs \
+  tests/*.mjs \
+  .github/workflows/*.yml
+```
+
+This step requires npm registry availability in CI but does not add a dashboard runtime dependency.
 
 ### Manual validation
 
@@ -504,6 +531,13 @@ Review at least annually and after material upstream changes:
 
 When extending the publication calendar, update its source metadata, covered years, last-reviewed date, full-close and early-close treatment, regression fixtures, and generated release assets.
 
+### Holiday JSON provenance
+
+The publication workflow captures `git rev-parse HEAD` after checking out `main` and writes that
+exact revision to the release manifest. This avoids attributing scheduled or manually dispatched
+builds to an event SHA that differs from the checked-out source. The workflow verifies the manifest
+value before publication.
+
 ### SIFMA source monitoring
 
 The `Monitor SIFMA calendar sources` workflow runs every Monday at 12:41 UTC and can also be started
@@ -579,6 +613,9 @@ Review changes to the API host, links, or export behavior before distribution in
 Active priorities and maturity criteria are maintained in [`Roadmap.md`](Roadmap.md). That file is
 the authoritative checklist for future implementation sessions; this README documents current
 operation and maintenance procedures.
+
+Phase 1 is complete: repository formatting, workflow provenance, request sequencing, failure
+classification, formatting enforcement, and advisory SIFMA monitoring are implemented.
 
 ## Limitations
 
