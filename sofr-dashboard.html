@@ -682,6 +682,8 @@
         calendarWarnings: [],
         dataQuality: null,
         retrievedAt: null,
+        activeRequestController: null,
+        activeRequestSequence: 0,
       };
       function validateHolidayCalendar(calendar) {
         const errors = [],
@@ -931,7 +933,15 @@
           })
           .join("");
       }
+      function isCurrentRequest(requestSequence, activeRequestSequence) {
+        return requestSequence === activeRequestSequence;
+      }
+
       async function load(start = $("#startDate").value, end = $("#endDate").value) {
+        state.activeRequestController?.abort();
+        const controller = new AbortController();
+        const requestSequence = ++state.activeRequestSequence;
+        state.activeRequestController = controller;
         const url = `${API_BASE}?startDate=${encodeURIComponent(start)}&endDate=${encodeURIComponent(end)}&type=rate`;
         state.lastRequest = url;
         $("#apiLink").href = url;
@@ -939,7 +949,12 @@
         $("#errorPanel").style.display = "none";
         $("#update").disabled = true;
         try {
-          const response = await fetch(url, { method: "GET", mode: "cors", credentials: "omit" });
+          const response = await fetch(url, {
+            method: "GET",
+            mode: "cors",
+            credentials: "omit",
+            signal: controller.signal,
+          });
           if (!response.ok) {
             const e = new Error(
               `New York Fed API returned HTTP ${response.status} ${response.statusText}`,
@@ -948,6 +963,9 @@
             throw e;
           }
           const json = await response.json();
+          if (!isCurrentRequest(requestSequence, state.activeRequestSequence)) {
+            return;
+          }
           const normalized = normalizeMarketData(json, start, end);
           const data = normalized.rows;
           if (!data.length) {
@@ -968,6 +986,12 @@
           $("#timestamp").textContent =
             `Data retrieved ${new Date().toLocaleString("en-US", { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit", timeZoneName: "short" })}`;
         } catch (err) {
+          if (
+            err.name === "AbortError" ||
+            !isCurrentRequest(requestSequence, state.activeRequestSequence)
+          ) {
+            return;
+          }
           $("#errorPanel").style.display = "block";
           $("#errorTitle").textContent =
             err.name === "TypeError"
@@ -979,8 +1003,10 @@
               : err.message;
           $("#debug").textContent = JSON.stringify(errorInfo(err, url), null, 2);
         } finally {
-          $("#loading").style.display = "none";
-          $("#update").disabled = false;
+          if (isCurrentRequest(requestSequence, state.activeRequestSequence)) {
+            $("#loading").style.display = "none";
+            $("#update").disabled = false;
+          }
         }
       }
       function isoDateInNewYork(date = new Date()) {

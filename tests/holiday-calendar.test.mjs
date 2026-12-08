@@ -264,6 +264,20 @@ test("one-eighth percentage-point labels omit unnecessary trailing zeros", () =>
   assert.equal(formatEighthPointPercent(4), "4%");
 });
 
+test("request sequencing accepts only the active response", () => {
+  const functionSource = extractFunction(dashboardSource, "isCurrentRequest");
+  const isCurrentRequest = vm.runInNewContext(`(${functionSource})`);
+
+  assert.equal(isCurrentRequest(2, 2), true);
+  assert.equal(isCurrentRequest(1, 2), false);
+});
+
+test("dashboard aborts an earlier request without presenting an error", () => {
+  assert.match(dashboardSource, /activeRequestController\?\.abort\(\)/);
+  assert.match(dashboardSource, /signal: controller\.signal/);
+  assert.match(dashboardSource, /err\.name === "AbortError"/);
+});
+
 test("market normalization returns rows and quality counts", () => {
   const functionSource = extractFunction(dashboardSource, "normalizeMarketData");
   const normalizeMarketData = vm.runInNewContext(`(${functionSource})`);
