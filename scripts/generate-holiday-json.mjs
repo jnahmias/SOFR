@@ -35,15 +35,19 @@ if (!Array.isArray(calendar.events) || calendar.events.length === 0) {
 const seen = new Set();
 let previousDate = "";
 for (const [index, event] of calendar.events.entries()) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(event.date ?? "") ||
-      Number.isNaN(Date.parse(`${event.date}T12:00:00Z`))) {
+  if (
+    !/^\d{4}-\d{2}-\d{2}$/.test(event.date ?? "") ||
+    Number.isNaN(Date.parse(`${event.date}T12:00:00Z`))
+  ) {
     throw new Error(`Invalid event date at index ${index}.`);
   }
   if (!["full-close", "early-close"].includes(event.recommendation)) {
     throw new Error(`Invalid recommendation at ${event.date}.`);
   }
-  if (event.recommendation === "early-close" &&
-      !/^\d{2}:\d{2}$/.test(event.closeTimeEastern ?? "")) {
+  if (
+    event.recommendation === "early-close" &&
+    !/^\d{2}:\d{2}$/.test(event.closeTimeEastern ?? "")
+  ) {
     throw new Error(`Early close missing closeTimeEastern at ${event.date}.`);
   }
   const key = `${event.date}|${event.recommendation}`;
