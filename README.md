@@ -142,12 +142,12 @@ Daily SOFR and the SOFR Average do not use identical date labels:
 
 Example:
 
-| Item | Date |
-|---|---|
-| Daily SOFR effective date | December 3, 2026 |
-| Daily SOFR publication date | December 4, 2026 |
+| Item                                  | Date             |
+| ------------------------------------- | ---------------- |
+| Daily SOFR effective date             | December 3, 2026 |
+| Daily SOFR publication date           | December 4, 2026 |
 | 30-Day Average value/publication date | December 4, 2026 |
-| Latest common-date spread | December 3, 2026 |
+| Latest common-date spread             | December 3, 2026 |
 
 Publication-date labels use `sifma-us-holidays.js`, an accompanying classic script containing SIFMA U.S. fixed-income recommendations from 2015 through 2027. Full-close recommendations suppress a publication date; early closes remain available as provenance but do not suppress publication. The New York Fed data remains authoritative.
 
@@ -230,7 +230,7 @@ The dashboard uses:
 fetch(url, {
   method: "GET",
   mode: "cors",
-  credentials: "omit"
+  credentials: "omit",
 });
 ```
 
@@ -257,12 +257,12 @@ The dashboard does not carry forward a prior daily SOFR value, recalculate the o
 
 The toolbar classifies the latest SOFR Average value date relative to the current date in New York:
 
-| Status | Meaning |
-|---|---|
-| Current | Latest average value date is today |
-| Publication pending | Latest value date is one to three calendar days behind |
-| Possibly stale | Latest value date is more than three calendar days behind |
-| No average data | Selected range contains no 30-Day Average value |
+| Status              | Meaning                                                   |
+| ------------------- | --------------------------------------------------------- |
+| Current             | Latest average value date is today                        |
+| Publication pending | Latest value date is one to three calendar days behind    |
+| Possibly stale      | Latest value date is more than three calendar days behind |
+| No average data     | Selected range contains no 30-Day Average value           |
 
 Freshness calculations use weekends and maintained SIFMA full-close dates within the 2015-2027 coverage window. The dashboard warns when the expected date falls outside that range or when the calendar is missing or invalid. Consider publication timing and unscheduled delays before treating data as stale.
 
@@ -503,6 +503,63 @@ Review at least annually and after material upstream changes:
 - Automated test workflow status
 
 When extending the publication calendar, update its source metadata, covered years, last-reviewed date, full-close and early-close treatment, regression fixtures, and generated release assets.
+
+### SIFMA source monitoring
+
+The `Monitor SIFMA calendar sources` workflow runs every Monday at 12:41 UTC and can also be started
+manually. It retrieves the official SIFMA Holiday Schedule and U.S. Holiday Archive, normalizes page
+text, computes SHA-256 fingerprints, and compares them with the artifact from the previous successful
+monitor run. It is an advisory control only: it never changes `sifma-us-holidays.js` and does not
+establish that a detected page difference is a calendar change.
+
+#### Operational assumptions and dependencies
+
+- GitHub Actions must be enabled for the repository.
+- The hosted runner must reach `https://www.sifma.org` and `https://api.github.com` over HTTPS.
+- The workflow uses the GitHub CLI (`gh`) and Node.js provided by `ubuntu-latest`.
+- Workflow permissions must allow `actions: read`, `contents: read`, and `issues: write`.
+- The repository must contain a `maintenance` issue label, or the first issue-creation attempt with
+  that label will fail. Create it with `gh label create maintenance --color 6f42c1` if needed.
+- The previous successful `sifma-source-monitor` artifact is the comparison baseline and is retained
+  for 90 days. The first run, or a run after baseline expiry, establishes a baseline without opening
+  a content-change issue.
+- The monitor depends on the two official SIFMA URLs remaining publicly accessible. Authentication,
+  CAPTCHA, bot protection, significant client-side rendering, or page restructuring may require
+  extractor maintenance.
+- Normalized output shorter than 500 characters is treated as extraction failure rather than a
+  schedule change.
+
+#### Outputs and issue behavior
+
+Each run uploads `report.json`, `current.txt`, and `archive.txt` in the
+`sifma-source-monitor` artifact. Exit status `0` means baseline or unchanged, `2` means normalized
+content changed, and `1` means retrieval or extraction failed. Content changes open or update a
+review issue; failures use a separate maintenance issue and explicitly avoid claiming that the
+calendar changed.
+
+#### Troubleshooting and remediation
+
+- **No previous artifact found:** confirm that at least one successful run exists and that its
+  artifact is less than 90 days old. Run the workflow manually to establish a new baseline.
+- **Issue creation fails with a missing label:** create the `maintenance` label, then rerun the
+  failed workflow.
+- **HTTP 403 or 429 from SIFMA:** inspect the uploaded logs, wait for the remote restriction to clear,
+  and rerun manually. If persistent, review the user agent and access policy; do not add bypass logic.
+- **Extraction result below 500 characters:** download the workflow artifact, compare the normalized
+  text with the live page, and update `normalizeSourceHtml()` or the extraction guard if SIFMA changed
+  its page structure.
+- **Repeated content-change issue after a presentation-only redesign:** compare `current.txt` and
+  `archive.txt` with the previous artifact. Update normalization only when the differing content is
+  demonstrably non-semantic, then add a regression test before accepting the new baseline.
+- **A genuine schedule revision is found:** verify it against the official SIFMA pages, update
+  `sifma-us-holidays.js` and its `reviewedDate`, add or update regression tests, run the formatting and
+  Node.js test suites, and document the source change in the commit message.
+- **The workflow cannot download the prior artifact:** verify `actions: read`, the workflow filename,
+  artifact name, and run retention. A new successful run can establish a replacement baseline, but
+  maintainers should first confirm why the prior baseline disappeared.
+
+The monitor intentionally requires human review. Do not modify the workflow to publish calendar
+changes automatically.
 
 ## Security and privacy
 

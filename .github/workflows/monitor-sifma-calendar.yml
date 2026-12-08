@@ -1,0 +1,88 @@
+name: Monitor SIFMA calendar sources
+
+on:
+  schedule:
+    - cron: "41 12 * * 1"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+  issues: write
+
+concurrency:
+  group: monitor-sifma-calendar
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    name: Compare official SIFMA sources
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Download previous successful monitor report
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          previous_run="$(gh run list \
+            --workflow monitor-sifma-calendar.yml \
+            --status success \
+            --limit 1 \
+            --json databaseId \
+            --jq '.[0].databaseId // empty')"
+          if [ -n "$previous_run" ]; then
+            mkdir -p previous
+            gh run download "$previous_run" --name sifma-source-monitor --dir previous
+          fi
+
+      - name: Retrieve and compare official sources
+        id: compare
+        shell: bash
+        run: |
+          set +e
+          previous=""
+          if [ -f previous/report.json ]; then previous="previous/report.json"; fi
+          node scripts/monitor-sifma-sources.mjs current "$previous"
+          status=$?
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          exit 0
+
+      - name: Upload source excerpts and report
+        uses: actions/upload-artifact@v4
+        with:
+          name: sifma-source-monitor
+          path: current/
+          retention-days: 90
+
+      - name: Open or update review issue
+        if: steps.compare.outputs.status != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          EXIT_STATUS: ${{ steps.compare.outputs.status }}
+        run: |
+          if [ "$EXIT_STATUS" = "2" ]; then
+            title="Review detected changes to official SIFMA calendar sources"
+            summary="Official source content changed. Human review is required before modifying the maintained calendar."
+          else
+            title="Repair SIFMA calendar source monitoring"
+            summary="Source retrieval or extraction failed. This does not establish that the holiday schedule changed."
+          fi
+          report="$(cat current/report.json 2>/dev/null || echo '{}')"
+          body="${summary}
+
+          Workflow: ${RUN_URL}
+
+          Report:
+          \`\`\`json
+          ${report}
+          \`\`\`"
+          number="$(gh issue list --state open --search \"${title} in:title\" --json number --jq '.[0].number // empty')"
+          if [ -n "$number" ]; then
+            gh issue edit "$number" --body "$body"
+          else
+            gh issue create --title "$title" --body "$body" --label maintenance
+          fi
