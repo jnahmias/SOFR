@@ -23,6 +23,15 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
+      - name: Check formatting
+        run: >-
+          npx --yes prettier@3.7.4 --check
+          sofr-dashboard.html
+          sifma-us-holidays.js
+          scripts/*.mjs
+          tests/*.mjs
+          .github/workflows/*.yml
+
       - name: Run Node.js tests
         run: node --test tests/*.test.mjs
 
