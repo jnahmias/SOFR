@@ -80,7 +80,9 @@ jobs:
           \`\`\`json
           ${report}
           \`\`\`"
-          number="$(gh issue list --state open --search \"${title} in:title\" --json number --jq '.[0].number // empty')"
+          # Compare exact titles; never interpolate title text into jq source.
+          number="$(gh issue list --state open --label maintenance --limit 100 --json number,title |
+            jq -r --arg title "$title" '.[] | select(.title == $title) | .number' | head -n 1)"
           if [ -n "$number" ]; then
             gh issue edit "$number" --body "$body"
           else
