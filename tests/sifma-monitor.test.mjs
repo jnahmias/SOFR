@@ -28,3 +28,24 @@ test("SIFMA monitor distinguishes baseline, unchanged, and changed reports", () 
     { id: "current", kind: "content-change", previous: "a", current: "b" },
   ]);
 });
+
+test("unapproved source remains changed after repeated observations", () => {
+  const approved = { sources: [{ id: "current", fingerprint: "approved" }] };
+  const observed = { sources: [{ id: "current", fingerprint: "new" }] };
+  assert.equal(compareReports(approved, observed).status, "changed");
+  assert.equal(compareReports(approved, observed).status, "changed");
+  assert.equal(compareReports(observed, observed).status, "unchanged");
+});
+
+test("missing approved archive fingerprint requires review", () => {
+  const approved = { sources: [{ id: "current", fingerprint: "a" }] };
+  const observed = {
+    sources: [
+      { id: "current", fingerprint: "a" },
+      { id: "archive", fingerprint: "b" },
+    ],
+  };
+  assert.deepEqual(compareReports(approved, observed).changes, [
+    { id: "archive", kind: "missing-baseline", previous: null, current: "b" },
+  ]);
+});

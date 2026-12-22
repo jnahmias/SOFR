@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "reviewStatus": "partial",
+  "notes": "Current-page fingerprint from the last known pre-change report; archive approval pending.",
+  "sources": [
+    {
+      "id": "current",
+      "fingerprint": "b2f60f3f0b175c9d1e4514024d758b89acce58e1e425de31af3a7e1432db1b5a"
+    }
+  ]
+}

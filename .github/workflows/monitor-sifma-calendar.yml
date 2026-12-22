@@ -23,29 +23,15 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v5
 
-      - name: Download previous successful monitor report
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          previous_run="$(gh run list \
-            --workflow monitor-sifma-calendar.yml \
-            --status success \
-            --limit 1 \
-            --json databaseId \
-            --jq '.[0].databaseId // empty')"
-          if [ -n "$previous_run" ]; then
-            mkdir -p previous
-            gh run download "$previous_run" --name sifma-source-monitor --dir previous
-          fi
+      # The checked-in, human-approved baseline never advances automatically.
+      # Artifacts remain observations and diagnostics, not approval records.
 
       - name: Retrieve and compare official sources
         id: compare
         shell: bash
         run: |
           set +e
-          previous=""
-          if [ -f previous/report.json ]; then previous="previous/report.json"; fi
-          node scripts/monitor-sifma-sources.mjs current "$previous"
+          node scripts/monitor-sifma-sources.mjs current data/sifma-approved-sources.json
           status=$?
           echo "status=$status" >> "$GITHUB_OUTPUT"
           exit 0

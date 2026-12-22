@@ -573,8 +573,9 @@ calendar changed.
 
 #### Troubleshooting and remediation
 
-- **No previous artifact found:** confirm that at least one successful run exists and that its
-  artifact is less than 90 days old. Run the workflow manually to establish a new baseline.
+- **Approved baseline missing or incomplete:** inspect `data/sifma-approved-sources.json`; do not
+  substitute the latest successful workflow artifact. Review the current and archive source excerpts
+  before recording their fingerprints in a separate approval commit.
 - **Issue creation fails with a missing label:** create the `maintenance` label, then rerun the
   failed workflow.
 - **HTTP 403 or 429 from SIFMA:** inspect the uploaded logs, wait for the remote restriction to clear,
@@ -591,6 +592,17 @@ calendar changed.
 - **The workflow cannot download the prior artifact:** verify `actions: read`, the workflow filename,
   artifact name, and run retention. A new successful run can establish a replacement baseline, but
   maintainers should first confirm why the prior baseline disappeared.
+
+The monitor compares against `data/sifma-approved-sources.json`, not the previous successful run.
+The baseline is deliberately partial: only the last known pre-change `current` fingerprint was
+available when approval tracking was introduced. The `archive` fingerprint must be reviewed and
+added by a maintainer; until then the monitor reports `missing-baseline` for that source.
+
+To approve a change, compare the current and prior normalized excerpts, verify any actual calendar
+changes against official SIFMA guidance, update `sifma-us-holidays.js` and tests if necessary, then
+commit the reviewed fingerprints to `data/sifma-approved-sources.json`. Include the source review
+and reason in the commit message. Do not copy new fingerprints into the baseline merely to silence
+an issue. Once the new baseline is pushed, rerun the monitor and close the review issue manually.
 
 The monitor intentionally requires human review. Do not modify the workflow to publish calendar
 changes automatically.
