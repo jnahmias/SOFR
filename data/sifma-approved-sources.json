@@ -1,11 +1,15 @@
 {
   "schemaVersion": 1,
-  "reviewStatus": "partial",
-  "notes": "Current-page fingerprint from the last known pre-change report; archive approval pending.",
+  "reviewStatus": "approved",
+  "notes": "Reviewed SIFMA current and archive sources following publication of the 2028 U.S. holiday recommendations.",
   "sources": [
     {
       "id": "current",
-      "fingerprint": "b2f60f3f0b175c9d1e4514024d758b89acce58e1e425de31af3a7e1432db1b5a"
+      "fingerprint": "8629ec52d4174dd2eeb2e9c74467e294db19ac350cb5a1feecb972d03c5ec405"
+    },
+    {
+      "id": "archive",
+      "fingerprint": "6bcc55d6944533154748f986bc29eda7f1c9f8f21a622c18d334e8a568fd8680"
     }
   ]
 }
