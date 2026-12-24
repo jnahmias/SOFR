@@ -1,5 +1,5 @@
 /*
- * SIFMA U.S. fixed-income holiday recommendations, 2015-2027.
+ * SIFMA U.S. fixed-income holiday recommendations, 2015-2028.
  * Declarative runtime data for local file:// use. Do not add executable behavior.
  * Source and review metadata are embedded below.
  */
@@ -13,9 +13,9 @@
     timeZone: "America/New_York",
     coverage: {
       firstDate: "2015-01-01",
-      lastDate: "2027-12-31",
+      lastDate: "2028-12-31",
       firstYear: 2015,
-      lastYear: 2027,
+      lastYear: 2028,
     },
     source: {
       archiveTitle: "U.S. Holiday Archive - SIFMA",
@@ -1404,6 +1404,106 @@
         holiday: "New Year's Eve",
         recommendation: "early-close",
         closeTimeEastern: "14:00",
+        sourceSet: "current",
+      },
+      {
+        date: "2028-01-01",
+        holiday: "New Year's Day",
+        recommendation: "full-close",
+        sourceSet: "current",
+      },
+      {
+        date: "2028-01-17",
+        holiday: "Martin Luther King Day",
+        recommendation: "full-close",
+        sourceSet: "current",
+      },
+      {
+        date: "2028-02-21",
+        holiday: "Presidents Day",
+        recommendation: "full-close",
+        sourceSet: "current",
+      },
+      {
+        date: "2028-04-13",
+        holiday: "Day before Good Friday",
+        recommendation: "early-close",
+        closeTimeEastern: "14:00",
+        sourceSet: "current",
+      },
+      {
+        date: "2028-04-14",
+        holiday: "Good Friday",
+        recommendation: "full-close",
+        sourceSet: "current",
+      },
+      {
+        date: "2028-05-26",
+        holiday: "Friday before Memorial Day",
+        recommendation: "early-close",
+        closeTimeEastern: "14:00",
+        sourceSet: "current",
+      },
+      {
+        date: "2028-05-29",
+        holiday: "Memorial Day",
+        recommendation: "full-close",
+        sourceSet: "current",
+      },
+      {
+        date: "2028-06-19",
+        holiday: "Juneteenth",
+        recommendation: "full-close",
+        sourceSet: "current",
+      },
+      {
+        date: "2028-07-03",
+        holiday: "Day before U.S. Independence Day",
+        recommendation: "early-close",
+        closeTimeEastern: "14:00",
+        sourceSet: "current",
+      },
+      {
+        date: "2028-07-04",
+        holiday: "U.S. Independence Day",
+        recommendation: "full-close",
+        sourceSet: "current",
+      },
+      {
+        date: "2028-09-04",
+        holiday: "Labor Day",
+        recommendation: "full-close",
+        sourceSet: "current",
+      },
+      {
+        date: "2028-10-09",
+        holiday: "Columbus Day",
+        recommendation: "full-close",
+        sourceSet: "current",
+      },
+      {
+        date: "2028-11-11",
+        holiday: "Veterans Day",
+        recommendation: "full-close",
+        sourceSet: "current",
+      },
+      {
+        date: "2028-11-23",
+        holiday: "Thanksgiving Day",
+        recommendation: "full-close",
+        sourceSet: "current",
+      },
+      {
+        date: "2028-11-24",
+        holiday: "Day after Thanksgiving",
+        recommendation: "early-close",
+        closeTimeEastern: "14:00",
+        sourceSet: "current",
+      },
+      {
+        date: "2028-12-25",
+        holiday: "Christmas Day",
+        recommendation: "full-close",
         sourceSet: "current",
       },
     ],

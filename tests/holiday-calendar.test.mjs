@@ -72,9 +72,9 @@ test("calendar exposes the expected schema and coverage", () => {
   assert.equal(calendar.schemaVersion, 1);
   assert.equal(calendar.calendarId, "SIFMA-US-FIXED-INCOME");
   assert.equal(calendar.coverage.firstYear, 2015);
-  assert.equal(calendar.coverage.lastYear, 2027);
+  assert.equal(calendar.coverage.lastYear, 2028);
   assert.equal(calendar.coverage.firstDate, "2015-01-01");
-  assert.equal(calendar.coverage.lastDate, "2027-12-31");
+  assert.equal(calendar.coverage.lastDate, "2028-12-31");
 });
 
 test("calendar data is frozen for runtime integrity", () => {
@@ -427,4 +427,36 @@ test("generator output exactly matches the loaded calendar", () => {
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }
+});
+
+test("2028 recommendations distinguish full closes from early closes", () => {
+  const year = calendar.events.filter((event) => event.date.startsWith("2028-"));
+  assert.equal(year.filter((event) => event.recommendation === "full-close").length, 12);
+  assert.equal(year.filter((event) => event.recommendation === "early-close").length, 4);
+  assert.equal(fullCloseDates.has("2028-04-14"), true);
+  assert.equal(fullCloseDates.has("2028-04-13"), false);
+  assert.equal(fullCloseDates.has("2028-11-23"), true);
+  assert.equal(fullCloseDates.has("2028-11-24"), false);
+  assert.equal(fullCloseDates.has("2028-01-01"), true);
+  assert.equal(fullCloseDates.has("2028-11-10"), false);
+  assert.equal(year.filter((event) => event.date === "2028-01-01").length, 1);
+  assert.equal(fullCloseDates.has("2028-11-11"), true);
+  assert.equal(
+    year.some((event) => event.date === "2028-12-22"),
+    false,
+  );
+  assert.equal(
+    year.some((event) => event.date === "2028-12-29"),
+    false,
+  );
+  assert.ok(
+    calendar.events.some(
+      (event) => event.date === "2027-12-31" && event.recommendation === "early-close",
+    ),
+  );
+  assert.ok(
+    year
+      .filter((event) => event.recommendation === "early-close")
+      .every((event) => event.closeTimeEastern === "14:00"),
+  );
 });

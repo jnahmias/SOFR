@@ -65,7 +65,7 @@ and maturity criteria in the roadmap.
 - CSV download for the selected range
 - Native SVG chart export
 - CORS, network, HTTP, JSON, and data-validation diagnostics
-- SIFMA-aware publication-date calculations for 2015-2027
+- SIFMA-aware publication-date calculations for 2015-2028
 - Stable machine-readable holiday JSON release assets
 - Automated regression tests in GitHub Actions
 - Official New York Fed source link
@@ -149,7 +149,7 @@ Example:
 | 30-Day Average value/publication date | December 4, 2026 |
 | Latest common-date spread             | December 3, 2026 |
 
-Publication-date labels use `sifma-us-holidays.js`, an accompanying classic script containing SIFMA U.S. fixed-income recommendations from 2015 through 2027. Full-close recommendations suppress a publication date; early closes remain available as provenance but do not suppress publication. The New York Fed data remains authoritative.
+Publication-date labels use `sifma-us-holidays.js`, an accompanying classic script containing SIFMA U.S. fixed-income recommendations from 2015 through 2028. Full-close recommendations suppress a publication date; early closes remain available as provenance but do not suppress publication. The New York Fed data remains authoritative.
 
 ## Dashboard controls
 
@@ -276,7 +276,7 @@ The toolbar classifies the latest SOFR Average value date relative to the curren
 | Possibly stale      | Latest value date is more than three calendar days behind |
 | No average data     | Selected range contains no 30-Day Average value           |
 
-Freshness calculations use weekends and maintained SIFMA full-close dates within the 2015-2027 coverage window. The dashboard warns when the expected date falls outside that range or when the calendar is missing or invalid. Consider publication timing and unscheduled delays before treating data as stale.
+Freshness calculations use weekends and maintained SIFMA full-close dates within the 2015-2028 coverage window. The dashboard warns when the expected date falls outside that range or when the calendar is missing or invalid. Consider publication timing and unscheduled delays before treating data as stale.
 
 ## Exports
 
@@ -304,7 +304,7 @@ The export uses UTF-8 with a byte-order mark for Excel compatibility, preserves 
 
 - Schema and calendar identifiers
 - SIFMA source URLs and review date
-- Coverage metadata for 2015-2027
+- Coverage metadata for 2015-2028
 - Full-close recommendations
 - Early-close recommendations and Eastern close times
 - Historical exception notes
@@ -354,7 +354,7 @@ node --test tests/*.test.mjs
 
 The suite verifies:
 
-- Calendar schema, identifier, and 2015-2027 coverage
+- Calendar schema, identifier, and 2015-2028 coverage
 - Runtime object freezing
 - ISO dates, sorting, allowed recommendation types, and uniqueness
 - Early-close Eastern times
@@ -632,7 +632,7 @@ classification, formatting enforcement, and advisory SIFMA monitoring are implem
 ## Limitations
 
 - Availability depends on the New York Fed API and its CORS policy.
-- Holiday-calendar coverage currently ends on December 31, 2027.
+- Holiday-calendar coverage currently ends on December 31, 2028.
 - SIFMA recommendations are advisory and can be revised or supplemented by unscheduled changes.
 - The weekly JSON workflow republishes maintained data but does not scrape the SIFMA website for source changes.
 - The dashboard does not forecast SOFR, FOMC decisions, or loan repricing.
@@ -645,3 +645,20 @@ classification, formatting enforcement, and advisory SIFMA monitoring are implem
 This project is independent and is not affiliated with, endorsed by, or maintained by the Federal Reserve Bank of New York, the Federal Reserve Board, or SIFMA.
 
 The dashboard is provided for informational and analytical purposes. Verify material calculations and decisions against official source data and applicable contract definitions.
+
+### 2028 calendar source review
+
+SIFMA published the 2028 U.S. fixed-income holiday recommendations on December 17, 2026.
+The user-supplied SIFMA HTML includes the U.S. 2028 records in its Next.js hydration
+payload (`72`, `ab` through `b2`). The 2028 data records 12 named full-close holidays
+and four 2:00 p.m. Eastern early closes. New Year's Day on Saturday,
+January 1, 2028 is retained as a published holiday, without inferring a weekday
+substitute. Veterans Day is retained on Saturday,
+November 11, 2028, exactly as listed by SIFMA; no Friday November 10 substitution
+is inferred. The Saturday entry has no additional effect on business-day calculations.
+No December 22 or December 29, 2028 early close is published. The early close on
+December 31, 2027 remains in the calendar under the 2027/2028 New Year's entry.
+
+This commit changes calendar data, not the approved monitoring fingerprint.
+Review and approve `data/sifma-approved-sources.json` separately using the normalized
+source-monitor output; do not treat a successful monitoring run as approval.

@@ -25,8 +25,8 @@ if (calendar.schemaVersion !== 1) {
 if (calendar.calendarId !== "SIFMA-US-FIXED-INCOME") {
   throw new Error(`Unexpected calendarId: ${calendar.calendarId}.`);
 }
-if (calendar.coverage?.firstYear !== 2015 || calendar.coverage?.lastYear < 2027) {
-  throw new Error("Calendar coverage must span 2015 through at least 2027.");
+if (calendar.coverage?.firstYear !== 2015 || calendar.coverage?.lastYear < 2028) {
+  throw new Error("Calendar coverage must span 2015 through at least 2028.");
 }
 if (!Array.isArray(calendar.events) || calendar.events.length === 0) {
   throw new Error("Calendar events must be a non-empty array.");
